@@ -10,7 +10,7 @@ function lastMonth() {
 }
 
 // Monthly recap email: opt-in toggle, plus a way to see the report right now.
-function MonthlyRecapSettings() {
+function MonthlyRecapSettings({ isDemo }) {
   const [prefs, setPrefs] = useState(null);
   const [month, setMonth] = useState(lastMonth());
   const [status, setStatus] = useState('');
@@ -71,16 +71,20 @@ function MonthlyRecapSettings() {
   return (
     <div className="recap-settings">
       <div className="category-type-heading">Monthly email recap</div>
-      <label className="toggle-row">
-        <input type="checkbox" checked={prefs.monthlyRecap} onChange={(e) => toggle(e.target.checked)} />
-        <span>
-          <strong>Email me a recap on the 1st of each month</strong>
-          <span className="empty-hint" style={{ display: 'block', margin: '2px 0 0' }}>
-            Last month's income, spending and savings, what to do next, and an Excel file with charts.
+      {isDemo ? (
+        <p className="empty-hint">Demo accounts can't receive email, but you can download any month's report below.</p>
+      ) : (
+        <label className="toggle-row">
+          <input type="checkbox" checked={prefs.monthlyRecap} onChange={(e) => toggle(e.target.checked)} />
+          <span>
+            <strong>Email me a recap on the 1st of each month</strong>
+            <span className="empty-hint" style={{ display: 'block', margin: '2px 0 0' }}>
+              Last month's income, spending and savings, what to do next, and an Excel file with charts.
+            </span>
           </span>
-        </span>
-      </label>
-      {!prefs.emailConfigured && (
+        </label>
+      )}
+      {!isDemo && !prefs.emailConfigured && (
         <p className="empty-hint">Email sending isn't set up on the server yet, so recaps can't be delivered.</p>
       )}
       <div className="account-actions" style={{ alignItems: 'flex-end' }}>
@@ -92,10 +96,12 @@ function MonthlyRecapSettings() {
           <FileSpreadsheet size={14} />
           Download report
         </button>
-        <button className="secondary-btn" onClick={sendNow} disabled={busy || !month}>
-          <Mail size={14} />
-          Email it to me now
-        </button>
+        {!isDemo && (
+          <button className="secondary-btn" onClick={sendNow} disabled={busy || !month}>
+            <Mail size={14} />
+            Email it to me now
+          </button>
+        )}
       </div>
       {status && (
         <p className="empty-hint" role="status">
@@ -196,41 +202,45 @@ export default function AccountSettings({ user, onSignedOut }) {
         </button>
       </div>
 
-      <MonthlyRecapSettings />
+      <MonthlyRecapSettings isDemo={user.isDemo} />
 
-      <div className="category-type-heading" style={{ color: 'var(--expense)' }}>
-        Danger zone
-      </div>
+      {!user.isDemo && (
+        <>
+          <div className="category-type-heading" style={{ color: 'var(--expense)' }}>
+            Danger zone
+          </div>
 
-      {!confirming ? (
-        <button className="secondary-btn danger-outline" onClick={() => setConfirming(true)}>
-          <Trash2 size={14} />
-          Delete my account
-        </button>
-      ) : (
-        <div className="confirm-box" style={{ background: 'var(--expense-soft)', borderColor: 'var(--expense)' }}>
-          <strong>This permanently deletes your account</strong> and every transaction, budget, bill, account and goal
-          in it. This cannot be undone — export your data first if you want a copy.
-          <div className="form-row" style={{ marginTop: 12, marginBottom: 0 }}>
-            <label className="grow">
-              Confirm your password
-              <input
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                autoComplete="current-password"
-              />
-            </label>
-          </div>
-          <div className="form-actions" style={{ marginTop: 12 }}>
-            <button className="danger-btn" onClick={deleteAccount} disabled={busy || !password}>
-              {busy ? 'Deleting…' : 'Permanently delete'}
+          {!confirming ? (
+            <button className="secondary-btn danger-outline" onClick={() => setConfirming(true)}>
+              <Trash2 size={14} />
+              Delete my account
             </button>
-            <button className="secondary-btn" onClick={() => setConfirming(false)} disabled={busy}>
-              Cancel
-            </button>
-          </div>
-        </div>
+          ) : (
+            <div className="confirm-box" style={{ background: 'var(--expense-soft)', borderColor: 'var(--expense)' }}>
+              <strong>This permanently deletes your account</strong> and every transaction, budget, bill, account and
+              goal in it. This cannot be undone — export your data first if you want a copy.
+              <div className="form-row" style={{ marginTop: 12, marginBottom: 0 }}>
+                <label className="grow">
+                  Confirm your password
+                  <input
+                    type="password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    autoComplete="current-password"
+                  />
+                </label>
+              </div>
+              <div className="form-actions" style={{ marginTop: 12 }}>
+                <button className="danger-btn" onClick={deleteAccount} disabled={busy || !password}>
+                  {busy ? 'Deleting…' : 'Permanently delete'}
+                </button>
+                <button className="secondary-btn" onClick={() => setConfirming(false)} disabled={busy}>
+                  Cancel
+                </button>
+              </div>
+            </div>
+          )}
+        </>
       )}
     </div>
   );

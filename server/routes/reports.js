@@ -106,6 +106,9 @@ router.post(
   rateLimit([{ scope: 'recap-send', by: 'recapUser', max: 3, windowMinutes: 60 }]),
   async (req, res, next) => {
     try {
+      if (req.user.is_demo) {
+        return res.status(400).json({ error: "Demo accounts can't receive email. Use Download report to see the recap." });
+      }
       const month = MONTH_RE.test(req.body.month || '') ? req.body.month : currentMonthUtc();
       const result = await sendRecap({ id: req.userId, email: req.user.email }, month);
       await res.locals.recordAuthFailure?.(); // counts toward the hourly limit
@@ -178,7 +181,7 @@ router.get('/cron/monthly', async (req, res, next) => {
     const month = shiftMonth(currentMonthUtc(), -1);
     const users = await sql`
       SELECT id, email FROM users
-      WHERE monthly_recap = true AND email_verified = true
+      WHERE monthly_recap = true AND email_verified = true AND is_demo = false
         AND (last_recap_month IS NULL OR last_recap_month < ${month})
       ORDER BY id
       LIMIT ${BATCH}

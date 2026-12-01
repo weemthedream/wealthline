@@ -131,10 +131,31 @@ function ReverifyBanner({ email }) {
   );
 }
 
-function MainApp({ user, onLogout, theme, setTheme }) {
+// Shown at the top of every page in a demo account.
+function DemoBanner({ onSignup }) {
+  return (
+    <div className="demo-banner" role="note">
+      <span>
+        <strong>Demo account.</strong> Jordan is 25, earns about $58k and all the data is made up. Click around and
+        change anything; this copy is yours and is deleted after 24 hours.
+      </span>
+      <button className="link-btn" onClick={onSignup}>
+        Create your own account
+      </button>
+    </div>
+  );
+}
+
+// Early in the month the demo's current month is nearly empty, so open on last month.
+function initialMonth(user) {
+  if (user.isDemo && new Date().getDate() <= 7) return shiftMonth(currentMonth(), -1);
+  return currentMonth();
+}
+
+function MainApp({ user, onLogout, onSignup, theme, setTheme }) {
   const [section, setSection] = useState(sectionFromHash);
   const [overviewRange, setOverviewRange] = useState('month');
-  const [month, setMonth] = useState(currentMonth());
+  const [month, setMonth] = useState(() => initialMonth(user));
   const [year, setYear] = useState(new Date().getFullYear());
   const [categories, setCategories] = useState([]);
   const [refreshKey, setRefreshKey] = useState(0);
@@ -273,6 +294,7 @@ function MainApp({ user, onLogout, theme, setTheme }) {
         </header>
 
         <main className="main-content">
+          {user.isDemo && <DemoBanner onSignup={onSignup} />}
           {user.verificationStale && <ReverifyBanner email={user.email} />}
 
           <div className="page-head">
@@ -384,8 +406,18 @@ export default function App() {
       .catch(() => setUser(null));
   }, [resetToken, verifyToken]);
 
+  const [authMode, setAuthMode] = useState('login');
+
   const logout = async () => {
     await api.logout().catch(() => {});
+    setAuthMode('login');
+    setUser(null);
+  };
+
+  // From the demo: leave it and land on the sign-up form.
+  const signupFromDemo = async () => {
+    await api.logout().catch(() => {});
+    setAuthMode('signup');
     setUser(null);
   };
 
@@ -421,6 +453,6 @@ export default function App() {
   }
 
   if (user === undefined) return <div className="loading">Loading…</div>;
-  if (user === null) return <AuthScreen onAuthenticated={setUser} />;
-  return <MainApp user={user} onLogout={logout} theme={theme} setTheme={setTheme} />;
+  if (user === null) return <AuthScreen key={authMode} initialMode={authMode} onAuthenticated={setUser} />;
+  return <MainApp user={user} onLogout={logout} onSignup={signupFromDemo} theme={theme} setTheme={setTheme} />;
 }

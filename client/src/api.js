@@ -31,6 +31,7 @@ export const api = {
   login: (email, password) => request('/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) }),
   logout: () => request('/auth/logout', { method: 'POST' }),
   me: () => request('/auth/me'),
+  startDemo: () => request('/auth/demo', { method: 'POST' }),
   authConfig: () => request('/auth/config'),
   verifyEmail: (token) => request('/auth/verify-email', { method: 'POST', body: JSON.stringify({ token }) }),
   resendVerification: (email) =>
