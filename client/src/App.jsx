@@ -73,6 +73,20 @@ const NAV_SECTIONS = [
 
 const NAV_ITEMS = NAV_SECTIONS.flatMap((s) => s.items);
 
+// Phones get five tabs at most; the rest live behind "More".
+const PHONE_TABS = ['overview', 'transactions', 'budgets', 'goals'];
+const PHONE_MORE = NAV_ITEMS.filter((n) => !PHONE_TABS.includes(n.id));
+
+function MoreIcon() {
+  return (
+    <svg width="19" height="19" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <circle cx="5" cy="12" r="2" />
+      <circle cx="12" cy="12" r="2" />
+      <circle cx="19" cy="12" r="2" />
+    </svg>
+  );
+}
+
 function sectionFromHash() {
   const id = window.location.hash.replace('#', '');
   return NAV_ITEMS.some((n) => n.id === id) ? id : 'overview';
@@ -160,6 +174,7 @@ function MainApp({ user, onLogout, onSignup, theme, setTheme }) {
   const [categories, setCategories] = useState([]);
   const [refreshKey, setRefreshKey] = useState(0);
   const [showCategories, setShowCategories] = useState(false);
+  const [showMore, setShowMore] = useState(false);
   const [amountsHidden, setHidden] = useState(() => {
     try {
       return localStorage.getItem('wealthline-hide-amounts') === '1';
@@ -196,6 +211,7 @@ function MainApp({ user, onLogout, onSignup, theme, setTheme }) {
   }, []);
 
   const go = (id) => {
+    setShowMore(false);
     if (id === section) return;
     window.location.hash = id;
     setSection(id);
@@ -349,21 +365,63 @@ function MainApp({ user, onLogout, onSignup, theme, setTheme }) {
       </div>
 
       <nav className="bottom-tab-bar" aria-label="Main">
-        {NAV_ITEMS.map((t) => {
+        {PHONE_TABS.map((id) => {
+          const t = NAV_ITEMS.find((n) => n.id === id);
           const Icon = t.icon;
           return (
             <button
               key={t.id}
-              className={section === t.id ? 'active' : ''}
+              className={section === t.id && !showMore ? 'active' : ''}
               aria-current={section === t.id ? 'page' : undefined}
               onClick={() => go(t.id)}
             >
-              <Icon size={19} strokeWidth={2} />
+              <Icon size={20} strokeWidth={2} />
               <span>{t.short || t.label}</span>
             </button>
           );
         })}
+        <button
+          className={showMore || PHONE_MORE.some((n) => n.id === section) ? 'active' : ''}
+          aria-expanded={showMore}
+          aria-haspopup="menu"
+          onClick={() => setShowMore((v) => !v)}
+        >
+          <MoreIcon />
+          <span>More</span>
+        </button>
       </nav>
+
+      {showMore && (
+        <div className="more-sheet-backdrop" onClick={() => setShowMore(false)}>
+          <div className="more-sheet" role="menu" aria-label="More pages" onClick={(e) => e.stopPropagation()}>
+            {PHONE_MORE.map((t) => {
+              const Icon = t.icon;
+              return (
+                <button
+                  key={t.id}
+                  role="menuitem"
+                  className={`more-sheet-item ${section === t.id ? 'active' : ''}`}
+                  onClick={() => go(t.id)}
+                >
+                  <Icon size={19} strokeWidth={2} />
+                  {t.label}
+                </button>
+              );
+            })}
+            <button
+              role="menuitem"
+              className="more-sheet-item"
+              onClick={() => {
+                setShowMore(false);
+                setShowCategories(true);
+              }}
+            >
+              <Settings2 size={19} strokeWidth={2} />
+              Settings
+            </button>
+          </div>
+        </div>
+      )}
 
       {showCategories && (
         <CategoriesDrawer
