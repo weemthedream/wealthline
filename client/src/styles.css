@@ -2417,3 +2417,61 @@ select.needs-look {
   padding-top: 6px;
   border-top: 1px solid var(--border);
 }
+
+/* ---------- Demo account ---------- */
+.demo-entry {
+  margin-top: 18px;
+}
+
+.demo-divider {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--text-faint);
+  font-size: 0.78rem;
+  margin-bottom: 14px;
+}
+
+.demo-divider::before,
+.demo-divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--border);
+}
+
+.auth-card .demo-btn {
+  width: 100%;
+  justify-content: center;
+  padding: 10px 16px;
+}
+
+.demo-note {
+  margin: 8px 0 0;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  text-align: center;
+  line-height: 1.45;
+}
+
+.demo-banner {
+  display: flex;
+  align-items: center;
+  gap: 8px 14px;
+  flex-wrap: wrap;
+  padding: 11px 15px;
+  margin-bottom: 18px;
+  border-radius: var(--r-md);
+  background: var(--accent-soft);
+  border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
+  font-size: 0.85rem;
+}
+
+.demo-banner span {
+  flex: 1 1 320px;
+}
+
+.demo-banner .link-btn {
+  font-weight: 600;
+  color: var(--accent);
+}

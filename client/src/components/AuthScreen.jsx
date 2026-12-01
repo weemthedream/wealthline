@@ -2,8 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { Wallet } from 'lucide-react';
 import { api } from '../api.js';
 
-export default function AuthScreen({ onAuthenticated }) {
-  const [mode, setMode] = useState('login'); // 'login' | 'signup' | 'forgot'
+export default function AuthScreen({ onAuthenticated, initialMode = 'login' }) {
+  const [mode, setMode] = useState(initialMode); // 'login' | 'signup' | 'forgot'
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [inviteCode, setInviteCode] = useState('');
@@ -13,9 +13,24 @@ export default function AuthScreen({ onAuthenticated }) {
   const [pendingVerification, setPendingVerification] = useState(false);
   const [resent, setResent] = useState(false);
   const [config, setConfig] = useState({ signupEnabled: true, inviteRequired: false, verificationRequired: false });
+  const [demoBusy, setDemoBusy] = useState(false);
+
+  const startDemo = async () => {
+    setError('');
+    setDemoBusy(true);
+    try {
+      onAuthenticated(await api.startDemo());
+    } catch (err) {
+      setError(err.message);
+      setDemoBusy(false);
+    }
+  };
 
   useEffect(() => {
-    api.authConfig().then(setConfig).catch(() => {});
+    api
+      .authConfig()
+      .then(setConfig)
+      .catch(() => {});
   }, []);
 
   const submit = async (e) => {
@@ -162,6 +177,21 @@ export default function AuthScreen({ onAuthenticated }) {
             )
           )}
         </p>
+
+        {config.demoEnabled && mode !== 'forgot' && !pendingVerification && (
+          <div className="demo-entry">
+            <div className="demo-divider">
+              <span>or</span>
+            </div>
+            <button type="button" className="secondary-btn demo-btn" onClick={startDemo} disabled={demoBusy || busy}>
+              {demoBusy ? 'Setting up the demo…' : 'Try the demo'}
+            </button>
+            <p className="demo-note">
+              Look around a sample account: Jordan, 25, with six months of made-up spending, budgets and goals. No
+              sign-up needed.
+            </p>
+          </div>
+        )}
 
         {mode === 'signup' && !pendingVerification && (
           <p className="auth-disclaimer">

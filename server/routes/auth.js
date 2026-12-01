@@ -4,6 +4,10 @@ const { sql, seedDefaultCategories } = require('../database');
 const { hashPassword, verifyPassword, createToken, requireAuth, COOKIE_NAME, cookieOptions } = require('../auth');
 const { sendPasswordResetEmail, sendVerificationEmail, emailConfigured } = require('../email');
 const { rateLimit } = require('../rateLimit');
+const { createDemoUser } = require('../demo/seedDemo');
+
+// Set DEMO_DISABLED=true to hide the "Try the demo" button and endpoint.
+const DEMO_ENABLED = process.env.DEMO_DISABLED !== 'true';
 
 const router = express.Router();
 
@@ -64,9 +68,28 @@ router.get('/config', (req, res) => {
   res.json({
     signupEnabled: !SIGNUP_DISABLED,
     inviteRequired: !SIGNUP_DISABLED && Boolean(SIGNUP_INVITE_CODE),
-    verificationRequired: VERIFY_EMAILS
+    verificationRequired: VERIFY_EMAILS,
+    demoEnabled: DEMO_ENABLED
   });
 });
+
+// "Try the demo": makes a fresh throwaway account full of made-up history and
+// signs the visitor into it. Each visitor gets their own copy.
+router.post(
+  '/demo',
+  rateLimit([{ scope: 'demo', by: 'ip', max: 10, windowMinutes: 60 }]),
+  async (req, res, next) => {
+    try {
+      if (!DEMO_ENABLED) return res.status(404).json({ error: 'The demo is turned off on this site.' });
+      await res.locals.recordAuthFailure?.(); // each demo counts toward the per-IP cap
+      const demo = await createDemoUser(sql);
+      res.cookie(COOKIE_NAME, createToken(demo.id, 0), { ...cookieOptions, maxAge: 24 * 60 * 60 * 1000 });
+      res.status(201).json({ id: demo.id, email: demo.email, isDemo: true });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
 
 router.post(
   '/signup',
@@ -126,7 +149,7 @@ router.post(
       if (!email || !password) return res.status(400).json({ error: 'Email and password are required' });
       const normalizedEmail = String(email).trim().toLowerCase();
       const [user] = await sql`SELECT * FROM users WHERE email = ${normalizedEmail}`;
-      if (!user || !verifyPassword(password, user.password_hash)) {
+      if (!user || user.is_demo || !verifyPassword(password, user.password_hash)) {
         await res.locals.recordAuthFailure?.();
         return res.status(401).json({ error: 'Invalid email or password' });
       }
@@ -201,7 +224,7 @@ router.post('/forgot-password', rateLimit([
     if (!email) return res.status(400).json({ error: 'Email is required' });
     await res.locals.recordAuthFailure?.();
     const normalizedEmail = String(email).trim().toLowerCase();
-    const [user] = await sql`SELECT id FROM users WHERE email = ${normalizedEmail}`;
+    const [user] = await sql`SELECT id FROM users WHERE email = ${normalizedEmail} AND is_demo = false`;
 
     // Always respond the same way whether or not the account exists, so this
     // endpoint can't be used to discover which emails have accounts.
@@ -317,7 +340,8 @@ router.get('/me', requireAuth, (req, res) => {
   res.json({
     id: req.user.id,
     email: req.user.email,
-    verificationStale: verificationStale(req.user)
+    isDemo: !!req.user.is_demo,
+    verificationStale: req.user.is_demo ? false : verificationStale(req.user)
   });
 });
 
