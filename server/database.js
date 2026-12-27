@@ -150,6 +150,59 @@ async function createSchema() {
       UNIQUE(account_id, date)
     )
   `;
+  // Health: opt-in. A profile row means the person joined; each day's log is one
+  // JSON document (its shape is cleanDay in health/scoring.mjs).
+  await sql`
+    CREATE TABLE IF NOT EXISTS health_profiles (
+      user_id TEXT PRIMARY KEY,
+      team TEXT NOT NULL,
+      water_target INTEGER NOT NULL DEFAULT 90,
+      start_date TEXT NOT NULL,
+      time_zone TEXT NOT NULL,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+    )
+  `;
+  await sql`
+    CREATE TABLE IF NOT EXISTS health_days (
+      user_id TEXT NOT NULL,
+      date TEXT NOT NULL,
+      data JSONB NOT NULL,
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+      PRIMARY KEY (user_id, date)
+    )
+  `;
+  await sql`
+    CREATE TABLE IF NOT EXISTS health_leagues (
+      id TEXT PRIMARY KEY,
+      name TEXT NOT NULL,
+      code TEXT UNIQUE NOT NULL,
+      owner_id TEXT NOT NULL,
+      start_week TEXT NOT NULL,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+    )
+  `;
+  // Members who leave keep their row (left_week), so past weeks still add up.
+  await sql`
+    CREATE TABLE IF NOT EXISTS health_league_members (
+      id TEXT PRIMARY KEY,
+      league_id TEXT NOT NULL,
+      user_id TEXT NOT NULL,
+      joined_week TEXT NOT NULL,
+      left_week TEXT,
+      joined_at TIMESTAMPTZ NOT NULL DEFAULT now()
+    )
+  `;
+  await sql`CREATE UNIQUE INDEX IF NOT EXISTS idx_health_one_league ON health_league_members(user_id) WHERE left_week IS NULL`;
+  await sql`CREATE INDEX IF NOT EXISTS idx_health_members_league ON health_league_members(league_id)`;
+  // Final results, written once when a week locks.
+  await sql`
+    CREATE TABLE IF NOT EXISTS health_league_weeks (
+      league_id TEXT NOT NULL,
+      week TEXT NOT NULL,
+      results JSONB NOT NULL,
+      PRIMARY KEY (league_id, week)
+    )
+  `;
   await sql`CREATE INDEX IF NOT EXISTS idx_categories_user ON categories(user_id)`;
   await sql`CREATE INDEX IF NOT EXISTS idx_transactions_user ON transactions(user_id)`;
   await sql`CREATE INDEX IF NOT EXISTS idx_transactions_user_date ON transactions(user_id, date)`;

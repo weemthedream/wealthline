@@ -1,0 +1,847 @@
+/* Sleek and quiet: one dark field, white for what counts, one wide typeface.
+   Green (--accent) is for calls to action and hover, nothing else. Spacing steps by 8px. */
+/* The typeface (Anybody, by Tyler Finck, SIL Open Font License 1.1) is declared in
+   styles.css, because @font-face inside a shadow root is ignored. */
+:host {
+  color-scheme: dark;
+  --bg: #0d1210;
+  --card: #171e1a;
+  --raise: #252e28;
+  --dim: #36423a;
+  --mid: #8d9c92;
+  --lit: #fff;
+  --text: #fff;
+  --soft: #c2ccc5;
+  --dark: #0d1210;
+  --accent: #2a7145;
+  --r: 24px;
+  --ease: cubic-bezier(0.2, 0.7, 0.1, 1);
+  display: block;
+  color: var(--text);
+  font:
+    400 16px/24px 'Wealthline Deck',
+    'Helvetica Neue',
+    sans-serif;
+  font-feature-settings: normal;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: normal;
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+* {
+  box-sizing: border-box;
+  min-width: 0;
+}
+#field {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  stroke: #fff;
+  stroke-opacity: 0.07;
+  fill: none;
+}
+button,
+input,
+textarea {
+  font: inherit;
+  color: inherit;
+  letter-spacing: inherit;
+}
+button {
+  border: 0;
+  padding: 0;
+  background: none;
+  cursor: pointer;
+}
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+h1,
+h2 {
+  font-size: 20px;
+  line-height: 24px;
+  font-weight: 600;
+  font-stretch: 104%;
+}
+#panel {
+  scroll-margin-bottom: 88px;
+}
+h3,
+label {
+  display: block;
+  font-size: 14px;
+  line-height: 16px;
+  font-weight: 600;
+}
+strong,
+b {
+  font-weight: 600;
+}
+[hidden] {
+  display: none !important;
+}
+:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+.soft {
+  color: var(--soft);
+}
+.sm {
+  font-size: 14px;
+  line-height: 20px;
+}
+.r {
+  text-align: right;
+}
+.c {
+  text-align: center;
+}
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+#view {
+  container-type: inline-size;
+}
+.icon {
+  width: 48px;
+  height: 48px;
+  border-radius: 24px;
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+.dh .icon {
+  background: var(--card);
+}
+#note {
+  background: var(--card);
+  border-radius: var(--r);
+  padding: 16px 24px;
+  margin-bottom: 16px;
+  font-size: 14px;
+  line-height: 20px;
+}
+#toast {
+  position: fixed;
+  left: 50%;
+  top: calc(8px + env(safe-area-inset-top, 0px));
+  transform: translateX(-50%);
+  z-index: 60;
+  background: var(--lit);
+  color: var(--dark);
+  border-radius: 24px;
+  padding: 0 0 0 24px;
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: calc(100vw - 32px);
+  white-space: nowrap;
+}
+#toast button {
+  min-height: 48px;
+  padding: 0 24px 0 16px;
+  font-weight: 600;
+  border-radius: 24px;
+}
+#toast.solo {
+  padding-right: 24px;
+}
+
+.stack,
+.cols,
+.entry {
+  display: grid;
+  gap: 16px;
+}
+.card {
+  background: var(--card);
+  border-radius: var(--r);
+  padding: 24px 16px;
+  display: grid;
+  gap: 16px;
+  align-content: start;
+}
+.head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+}
+.head span {
+  white-space: nowrap;
+}
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.grid.four {
+  grid-template-columns: repeat(4, 1fr);
+}
+.grid.two {
+  grid-template-columns: 1fr 1fr;
+}
+.btn {
+  min-height: 48px;
+  padding: 8px 16px;
+  border-radius: 24px;
+  background: var(--raise);
+  line-height: 20px;
+  transition: background-color 0.15s;
+}
+.grid .btn {
+  padding-inline: 8px;
+}
+.btn[aria-pressed='true'] {
+  background: var(--lit);
+  color: var(--dark);
+  font-weight: 600;
+}
+.btn.cta {
+  background: var(--accent);
+  color: #fff;
+  font-weight: 600;
+}
+/* Anybody, by Tyler Finck. SIL Open Font License 1.1 */
+.big,
+.score,
+.val {
+  font-weight: 600;
+  font-stretch: 125%;
+  letter-spacing: -0.03em;
+}
+.val {
+  font-size: 40px;
+  line-height: 48px;
+}
+.meter {
+  display: block;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--dim);
+  overflow: hidden;
+}
+.meter u {
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+  background: var(--lit);
+}
+
+/* The day is a lap: the line around the score closes at a perfect 36. */
+.hero {
+  padding: 16px 16px 24px;
+  gap: 8px;
+}
+.bank {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.day {
+  display: flex;
+  align-items: center;
+  margin-left: -8px;
+}
+.day button {
+  width: 48px;
+  height: 48px;
+  border-radius: 24px;
+  display: grid;
+  place-items: center;
+}
+.day button:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+.day strong {
+  min-width: 80px;
+  text-align: center;
+}
+.rest {
+  font-size: 14px;
+  white-space: nowrap;
+}
+.rest span {
+  opacity: 0.75;
+}
+.rest:disabled {
+  opacity: 0.5;
+  cursor: default;
+  pointer-events: none;
+}
+.lap {
+  display: grid;
+  place-items: center;
+}
+.lap > * {
+  grid-area: 1/1;
+}
+.lap svg {
+  width: 100%;
+  max-width: 440px;
+  height: auto;
+  display: block;
+  overflow: visible;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.lap .road {
+  stroke: var(--raise);
+  stroke-width: 12;
+}
+.lap .run {
+  stroke: var(--lit);
+  stroke-width: 4;
+}
+.lap .car {
+  stroke: var(--lit);
+  stroke-width: 14;
+}
+.lap .grid0 {
+  stroke: var(--mid);
+  stroke-width: 3;
+}
+.read {
+  text-align: center;
+  display: grid;
+  gap: 4px;
+  justify-items: center;
+}
+.big {
+  font-size: 64px;
+  line-height: 56px;
+}
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.tile {
+  background: var(--card);
+  border-radius: 16px;
+  padding: 16px;
+  min-height: 88px;
+  text-align: left;
+  display: grid;
+  gap: 8px;
+  align-content: space-between;
+  transition: background-color 0.15s;
+}
+.tile b,
+.tile span {
+  display: block;
+  line-height: 16px;
+  white-space: nowrap;
+}
+.tile span {
+  font-size: 14px;
+  color: var(--soft);
+}
+.tile[aria-pressed='true'] {
+  background: var(--lit);
+  color: var(--dark);
+}
+.tile[aria-pressed='true'] span {
+  color: #47544b;
+}
+.tile[aria-pressed='true'] .meter {
+  background: #d5ddd7;
+}
+.tile[aria-pressed='true'] .meter u {
+  background: var(--dark);
+}
+.plate {
+  display: grid;
+  grid-template-columns: 112px 1fr;
+  gap: 16px;
+  align-items: center;
+}
+.plate svg {
+  display: block;
+  width: 112px;
+  height: 112px;
+}
+.serve .btn {
+  min-height: 64px;
+  font-weight: 600;
+  border-radius: 16px;
+  padding-inline: 0;
+}
+.serve small {
+  display: block;
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 20px;
+}
+.item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 48px;
+}
+.item > span:first-child,
+.item > div {
+  flex: 1;
+}
+.item .icon {
+  margin-right: -16px;
+}
+.list {
+  display: grid;
+  gap: 8px;
+}
+.tog {
+  width: 100%;
+  text-align: left;
+}
+.tog::after {
+  content: '';
+  flex: none;
+  width: 56px;
+  height: 32px;
+  border-radius: 16px;
+  background: radial-gradient(circle at 16px 16px, var(--card) 0 11px, transparent 11.6px), var(--mid);
+}
+.tog[aria-pressed='true']::after {
+  background: radial-gradient(circle at 40px 16px, var(--dark) 0 11px, transparent 11.6px), var(--lit);
+}
+.empty {
+  display: grid;
+  gap: 16px;
+  justify-items: start;
+}
+
+.versus {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+.versus > :last-child {
+  text-align: right;
+}
+.score {
+  font-size: clamp(32px, 11.6vw, 56px);
+  line-height: 64px;
+}
+.odds {
+  display: flex;
+  gap: 4px;
+  height: 4px;
+}
+.odds u {
+  border-radius: 2px;
+  background: var(--dim);
+}
+.odds u:first-child {
+  background: var(--lit);
+}
+.dimmer {
+  color: var(--mid);
+}
+.week {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 4px;
+}
+.week .btn {
+  padding: 16px 0 8px;
+  border-radius: 16px;
+  display: grid;
+  gap: 8px;
+  justify-items: center;
+  line-height: 16px;
+  font-size: 14px;
+}
+.week .btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+  pointer-events: none;
+}
+.week small {
+  font-size: 14px;
+}
+.week b {
+  letter-spacing: -0.02em;
+}
+.col {
+  width: 4px;
+  height: 64px;
+  background: var(--dim);
+  border-radius: 2px;
+  display: flex;
+  align-items: flex-end;
+  overflow: hidden;
+}
+.col u {
+  width: 100%;
+  border-radius: 2px;
+  background: var(--lit);
+}
+.line {
+  display: grid;
+  align-items: center;
+  min-height: 32px;
+  gap: 8px;
+}
+.line.m {
+  grid-template-columns: 1fr 1fr 1fr;
+  font-size: 20px;
+}
+.line.m.names {
+  font-size: 14px;
+  line-height: 20px;
+}
+.line.m .c {
+  font-size: 16px;
+}
+.line.s {
+  grid-template-columns: 1fr 64px 80px;
+}
+.line.g {
+  grid-template-columns: 1fr auto;
+}
+.line.p {
+  grid-template-columns: 1fr 80px 80px;
+}
+.invite {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 16px;
+}
+.code {
+  letter-spacing: 0.02em;
+  font-size: 32px;
+  line-height: 40px;
+}
+.err {
+  color: var(--text);
+  font-weight: 600;
+}
+.btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.gain {
+  font-size: 20px;
+  font-weight: 600;
+  flex: none !important;
+  width: 48px;
+}
+.cut {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  font-size: 14px;
+  line-height: 16px;
+  color: var(--soft);
+}
+.cut::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--dim);
+}
+.run14 {
+  display: grid;
+  grid-template-columns: repeat(14, 1fr);
+  justify-items: center;
+  align-items: end;
+  height: 112px;
+}
+.run14 i {
+  display: block;
+  width: 8px;
+  border-radius: 4px;
+  background: var(--dim);
+  transform-origin: bottom;
+}
+.run14 .won {
+  background: var(--lit);
+}
+.run14 .lost {
+  background: var(--mid);
+}
+.run14 .now {
+  background: linear-gradient(var(--lit) 0 8px, var(--mid) 8px);
+}
+.nums {
+  display: grid;
+  grid-template-columns: repeat(14, 1fr);
+  font-size: 14px;
+  line-height: 16px;
+  text-align: center;
+  color: var(--soft);
+  letter-spacing: -0.02em;
+}
+.nums b {
+  color: var(--text);
+}
+
+dialog {
+  border: 0;
+  padding: 0;
+  background: var(--bg);
+  color: var(--text);
+  width: min(640px, 100vw);
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0 0 0 auto;
+  overscroll-behavior: contain;
+}
+dialog::backdrop {
+  background: #000a;
+}
+.dh {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 64px;
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--bg);
+  padding: calc(8px + env(safe-area-inset-top, 0px)) 16px 8px;
+}
+.db {
+  padding: 8px 16px calc(32px + env(safe-area-inset-bottom, 0px));
+  display: grid;
+  gap: 16px;
+}
+.field {
+  display: grid;
+  gap: 8px;
+}
+input[type='text'],
+textarea {
+  width: 100%;
+  min-height: 48px;
+  font-size: 16px;
+  border: 0;
+  border-radius: 16px;
+  padding: 12px 16px;
+  background: var(--raise);
+  resize: vertical;
+}
+::placeholder {
+  color: var(--soft);
+  opacity: 1;
+}
+ol {
+  margin: 0;
+  padding-left: 24px;
+  display: grid;
+  gap: 8px;
+}
+
+.hello {
+  display: grid;
+  gap: 32px;
+  align-items: center;
+  padding-top: 16px;
+}
+.hello .lap svg {
+  max-width: 560px;
+}
+.hello .lap .run {
+  stroke-width: 6;
+}
+.hello h2 {
+  font-size: 40px;
+  line-height: 40px;
+  font-weight: 600;
+  font-stretch: 125%;
+  letter-spacing: -0.04em;
+  text-wrap: balance;
+}
+
+.sk {
+  background: var(--card);
+  border-radius: var(--r);
+  animation: breathe 1.4s ease-in-out infinite alternate;
+}
+.tiles .sk {
+  border-radius: 16px;
+}
+@keyframes breathe {
+  to {
+    background: var(--raise);
+  }
+}
+
+/* Opening: the lap runs, then the grid follows left to right. Once per visit. */
+@keyframes in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes draw {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes up {
+  from {
+    transform: scaleY(0.05);
+  }
+}
+.dawn .tile {
+  animation: in 0.5s ease-out both;
+  animation-delay: calc(200ms + var(--i, 0) * 60ms);
+}
+.dawn #panel {
+  animation: in 0.5s ease-out 0.6s both;
+}
+.dawn .tile .meter u {
+  transform-origin: left;
+  animation: draw 0.8s var(--ease) both;
+  animation-delay: calc(300ms + var(--i, 0) * 60ms);
+}
+.tile:nth-child(3n + 2) {
+  --i: 1;
+}
+.tile:nth-child(3n) {
+  --i: 2;
+}
+.turn .run14 i {
+  animation: up 0.5s var(--ease) both;
+  animation-delay: calc(var(--i) * 25ms);
+}
+.turn .odds u:first-child {
+  transform-origin: left;
+  animation: draw 0.8s var(--ease) both;
+}
+.turn .col u {
+  transform-origin: bottom;
+  animation: up 0.6s var(--ease) both;
+}
+
+/* Hover, and the press that stands in for it on a phone */
+@media (hover: hover) {
+  .btn:hover,
+  .icon:hover,
+  .dh .icon:hover,
+  .tile:hover,
+  .day button:hover:not(:disabled),
+  #toast button:hover {
+    background: var(--accent);
+    color: #fff;
+  }
+  .tile:hover span {
+    color: #fff !important;
+  }
+  .tile:hover .meter {
+    background: #1c5030 !important;
+  }
+  .tile:hover .meter u {
+    background: #fff !important;
+  }
+  .btn.cta:hover {
+    background: #348a55;
+  }
+}
+.btn:active,
+.icon:active,
+.day button:active:not(:disabled),
+#toast button:active {
+  background: var(--accent);
+  color: #fff;
+}
+
+@container (max-width:342px) {
+  .tile {
+    padding: 16px 8px;
+  }
+  .tile,
+  .serve .btn,
+  .rest {
+    font-stretch: 84%;
+  }
+  .rest {
+    padding-inline: 12px;
+  }
+  .day strong {
+    min-width: 64px;
+  }
+  .big {
+    font-size: 56px;
+  }
+  .hello h2 {
+    font-size: 32px;
+    line-height: 32px;
+  }
+}
+@container (max-width:759px) {
+  .left {
+    display: contents;
+  }
+}
+@container (min-width:760px) {
+  .entry,
+  .cols {
+    grid-template-columns: 1fr 1fr;
+    align-items: start;
+  }
+  .left {
+    display: grid;
+    gap: 16px;
+  }
+  .card {
+    padding: 32px;
+  }
+  .hero {
+    padding: 24px;
+  }
+  .big {
+    font-size: 80px;
+    line-height: 72px;
+  }
+  .score {
+    font-size: 80px;
+    line-height: 80px;
+    margin-top: 8px;
+  }
+  .hello {
+    grid-template-columns: 1fr 1fr;
+    gap: 64px;
+    min-height: 60vh;
+  }
+  .hello h2 {
+    font-size: 56px;
+    line-height: 56px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

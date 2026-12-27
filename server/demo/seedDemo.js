@@ -14,7 +14,17 @@ const crypto = require('crypto');
 
 const DEMO_TTL_HOURS = 24;
 const DEMO_DOMAIN = 'demo.wealthline.invalid';
-const USER_TABLES = ['transactions', 'budgets', 'bills', 'goals', 'account_snapshots', 'accounts', 'categories'];
+const USER_TABLES = [
+  'transactions',
+  'budgets',
+  'bills',
+  'goals',
+  'account_snapshots',
+  'accounts',
+  'categories',
+  'health_profiles',
+  'health_days'
+];
 const MONTHS_OF_HISTORY = 6;
 
 // ---------- small helpers ----------

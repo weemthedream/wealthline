@@ -17,6 +17,8 @@ const accountsRouter = require('./routes/accounts');
 const networthRouter = require('./routes/networth');
 const excelRouter = require('./routes/excel');
 const reportsRouter = require('./routes/reports');
+const healthLogRouter = require('./routes/healthLog');
+const leaguesRouter = require('./routes/leagues');
 
 const app = express();
 
@@ -90,6 +92,8 @@ app.use('/api/accounts', accountsRouter);
 app.use('/api/networth', networthRouter);
 app.use('/api/export', excelRouter);
 app.use('/api/reports', reportsRouter);
+app.use('/api/health-log', healthLogRouter);
+app.use('/api/leagues', leaguesRouter);
 
 // In production (self-hosted / Docker), serve the built frontend from the same
 // server so the app works as a single deployable unit. On Vercel the frontend

@@ -2623,9 +2623,41 @@ select.needs-look {
     color: var(--accent);
   }
 
+  /* The sidebar is hidden at this width, so this is the only way around the app. */
+  .bottom-tab-bar {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 30;
+    padding: 4px 8px calc(4px + env(safe-area-inset-bottom, 0px));
+    background: var(--surface);
+    border-top: 1px solid var(--border);
+  }
+
   .bottom-tab-bar button {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    padding: 0;
+    border: none;
+    border-radius: var(--r-md);
+    background: transparent;
+    color: var(--text-muted);
+    font: inherit;
     font-size: 0.7rem;
     min-height: 52px;
+    cursor: pointer;
+  }
+
+  .bottom-tab-bar button.active {
+    color: var(--accent);
+    font-weight: 600;
   }
 
   /* iPhone Safari zooms the page into any box with text under 16px and
@@ -2668,4 +2700,116 @@ select.needs-look {
   .goal-pot-custom input {
     min-height: 42px;
   }
+}
+
+/* ---------- Health ---------- */
+/* Health keeps its own dark, sleek look in both themes. Everything inside the page
+   is styled in health/deck.css; this is only the space around it. */
+@font-face {
+  font-family: 'Wealthline Deck';
+  src: url('./health/deck.woff2') format('woff2');
+  font-weight: 100 900;
+  font-stretch: 50% 150%;
+  font-display: swap;
+  /* + and − are too small in this face, so they fall through to the next font. */
+  unicode-range: U+20-2A, U+2C-2211, U+2213-FFFF;
+}
+
+.on-health .app-main {
+  position: relative;
+  isolation: isolate;
+  min-height: 100vh;
+  min-height: 100dvh;
+  background: #0d1210;
+}
+
+.on-health .demo-banner,
+.on-health .reverify-banner {
+  background: #171e1a;
+  border-color: transparent;
+  color: #fff;
+}
+
+.on-health .demo-banner .link-btn,
+.on-health .reverify-banner .link-btn {
+  color: #fff;
+  text-decoration: underline;
+}
+
+.on-health .page-head h1 {
+  color: #fff;
+}
+
+.on-health .loading {
+  color: #c2ccc5;
+}
+
+.on-health .page-head .segmented {
+  background: #171e1a;
+  border-color: transparent;
+}
+
+.on-health .page-head .segmented button,
+.on-health .page-head .icon-btn {
+  color: #c2ccc5;
+}
+
+.on-health .page-head .segmented button.active {
+  background: #fff;
+  border-color: transparent;
+  color: #0d1210;
+}
+
+.on-health .page-head .segmented button:not(.active):hover,
+.on-health .page-head .icon-btn:hover {
+  background: #2a7145;
+  color: #fff;
+}
+
+.health-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px 32px;
+  margin-bottom: 18px;
+}
+
+.health-card > div {
+  flex: 1 1 260px;
+}
+
+.health-card .safe-note {
+  margin-bottom: 0;
+}
+
+.health-week {
+  display: flex;
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+.health-week li {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+}
+
+.health-bar {
+  display: flex;
+  align-items: flex-end;
+  width: 8px;
+  height: 56px;
+  border-radius: 4px;
+  overflow: hidden;
+  background: var(--surface-hover);
+}
+
+.health-bar span {
+  width: 100%;
+  border-radius: 4px;
+  background: var(--accent);
 }
