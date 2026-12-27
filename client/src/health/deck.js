@@ -472,6 +472,18 @@ export function mountDeck(parent, { api, onTab, onReady }) {
         ''
       )}</div>${none ? empty('You haven’t logged anything this week. Your odds appear after your first entry.', '<button class="btn cta" id="b-first" data-a="go:sleep">Log last night’s sleep</button>') : `<div class="field"><div class="odds" aria-hidden="true"><u style="width:${win}%"></u><u style="flex:1"></u></div><strong>${win}% chance you win</strong></div>`}</div>`;
   }
+  // Side by side with this week's opponent; on your own, against last week.
+  function breakdown(a, prev) {
+    const them = L?.opponentPoints;
+    if (!them)
+      return `<div class="card"><h2>Where your points came from</h2><div class="list"><div class="line p sm soft"><span></span><span class="r">Last week</span><span class="r">This week</span></div>${DAILY.map((c) => `<div class="line p"><span>${NAME[c]}</span><span class="r dimmer">${prev ? f1(prev[c]) : '–'}</span><span class="r">${f1(a[c])}</span></div>`).join('')}</div></div>`;
+    const mine = L.teams.find((t) => t.me).id;
+    const game = L.games.find((g) => g.a === mine || g.b === mine);
+    const rival = nameOf(game.a === mine ? game.b : game.a);
+    const cell = (x, y, side) =>
+      `<span class="${side}${Math.round((x - y) * 10) < 0 ? ' dimmer' : ''}">${f1(x)}</span>`;
+    return `<div class="card"><h2>Position by position</h2><div class="list"><div class="line m names soft"><span>${esc(S.team)}</span><span></span><span class="r">${esc(rival)}</span></div>${DAILY.map((c) => `<div class="line m">${cell(a[c], them[c], '')}<span class="c">${NAME[c]}</span>${cell(them[c], a[c], 'r')}</div>`).join('')}</div><p class="sm soft">You each see the other’s points here, not what was logged.</p></div>`;
+  }
   function matchup() {
     const m = mondayOf(today()),
       a = me().week(m),
@@ -500,21 +512,7 @@ export function mountDeck(parent, { api, onTab, onReady }) {
     }
     P.sort((x, y) => y[0] - x[0]);
     return `<div class="stack">${versus(a, none)}
-  <div class="card"><div class="head"><h2>Your week, day by day</h2><strong>${f1(a.total)}</strong></div><div class="week">${Array.from(
-    { length: 7 },
-    (_, i) => {
-      const k = addDays(m, i),
-        on = k >= S.start && k <= today(),
-        x = on ? me().points(k) : null,
-        v = on ? DAILY.reduce((t, c) => t + x[c], 0) : 0;
-      return `<button class="btn" id="d-${i}" data-a="open:${k}" ${on ? '' : 'disabled'} aria-label="${weekday(k)}, ${on ? f1(v) + ' of ' + DAY_MAX : 'not played'}"><span class="col"><u style="height:${clamp((v / DAY_MAX) * 100, 0, 100)}%"></u></span><b>${on ? f1(v) : '–'}</b><small>${weekday(k, 'short')}</small></button>`;
-    }
-  ).join('')}</div><p class="sm soft">${((z) => (z.length ? 'Resting: ' + z.join(', ') + '. ' : ''))(
-    Array.from({ length: 7 }, (_, i) => addDays(m, i))
-      .filter((k) => me().isRest(k))
-      .map((k) => weekday(k))
-  )}Tap a day to see or fix it.</p></div>
-  <div class="cols"><div class="stack"><div class="card"><h2>Your best plays right now</h2>${
+  <div class="cols">${breakdown(a, prev)}<div class="stack"><div class="card"><h2>Your best plays right now</h2>${
     P.length
       ? `<div class="list">${P.slice(0, 3)
           .map(
@@ -529,14 +527,28 @@ export function mountDeck(parent, { api, onTab, onReady }) {
         )
   }</div>
   <div class="card"><h2>Game two: beat your average</h2>${av === null ? empty('This opens after your first full week, when you have an average to beat.') : `<p class="soft">${f1(a.total)} so far. Your usual week is ${f1(av)}.</p><i class="meter"><u style="width:${clamp(av > 0 ? (a.total / av) * 100 : 100, 0, 100)}%"></u></i>`}</div></div>
-  <div class="card"><h2>Where your points came from</h2><div class="list"><div class="line p sm soft"><span></span><span class="r">Last week</span><span class="r">This week</span></div>${DAILY.map((c) => `<div class="line p"><span>${NAME[c]}</span><span class="r dimmer">${prev ? f1(prev[c]) : '–'}</span><span class="r">${f1(a[c])}</span></div>`).join('')}</div><p class="sm soft">Only you can see this. Your league sees totals.</p></div></div></div>`;
+  </div>
+  <div class="card"><div class="head"><h2>Your week, day by day</h2><strong>${f1(a.total)}</strong></div><div class="week">${Array.from(
+    { length: 7 },
+    (_, i) => {
+      const k = addDays(m, i),
+        on = k >= S.start && k <= today(),
+        x = on ? me().points(k) : null,
+        v = on ? DAILY.reduce((t, c) => t + x[c], 0) : 0;
+      return `<button class="btn" id="d-${i}" data-a="open:${k}" ${on ? '' : 'disabled'} aria-label="${weekday(k)}, ${on ? f1(v) + ' of ' + DAY_MAX : 'not played'}"><span class="col"><u style="height:${clamp((v / DAY_MAX) * 100, 0, 100)}%"></u></span><b>${on ? f1(v) : '–'}</b><small>${weekday(k, 'short')}</small></button>`;
+    }
+  ).join('')}</div><p class="sm soft">${((z) => (z.length ? 'Resting: ' + z.join(', ') + '. ' : ''))(
+    Array.from({ length: 7 }, (_, i) => addDays(m, i))
+      .filter((k) => me().isRest(k))
+      .map((k) => weekday(k))
+  )}Tap a day to see or fix it.</p></div></div>`;
   }
 
   // ---------- League ----------
   function joinView() {
     return `<div class="cols"><div class="card"><h2>Join a friend’s league</h2><div class="field"><label for="i-code">Invite code</label><input type="text" id="i-code" maxlength="11" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD 2345"></div><p class="soft err" id="e-code" role="alert" hidden></p><button class="btn cta" id="b-join" data-a="joinLeague">Join league</button></div>
   <div class="card"><h2>Start your own</h2><div class="field"><label for="i-league">League name</label><input type="text" id="i-league" maxlength="32" autocomplete="off" placeholder="The roommates"></div><p class="soft err" id="e-league" role="alert" hidden></p><button class="btn" id="b-create" data-a="createLeague">Create league</button></div></div>
-  <p class="sm soft">Your league sees your team name, scores and record. It never sees what you log, your email or anything about your money.</p>`;
+  <p class="sm soft">Your league sees your team name, scores and record. The team you play each week also sees your points in each category, like sleep and food. Nobody sees what you logged, your email or anything about your money.</p>`;
   }
   function leagueView() {
     if (leagueState === 'loading' && !L) return skeleton(3);
@@ -671,7 +683,7 @@ export function mountDeck(parent, { api, onTab, onReady }) {
         }<button class="btn" id="b-leave" data-a="leaveLeague">Leave this league</button></div>`
       : ''
   }
-  <div class="card"><h2>Your data</h2><p class="soft">What you log is saved to your Wealthline account and only you can see it. If you’re in a league, it sees your team name, scores and record. The export and delete options in Wealthline’s settings include Health.</p><button class="btn" id="b-wipe" data-a="wipe">Leave Health and erase my log</button></div>
+  <div class="card"><h2>Your data</h2><p class="soft">What you log is saved to your Wealthline account and only you can see it. If you’re in a league, it sees your team name, scores and record, and the team you play each week sees your points in each category. The export and delete options in Wealthline’s settings include Health.</p><button class="btn" id="b-wipe" data-a="wipe">Leave Health and erase my log</button></div>
   <p class="sm soft">This is for general wellness, not medical advice. Point values are our own, based on published health guidance. If tracking food ever stops feeling good, skip it and talk with someone you trust.</p></div>`;
     if (!$('#dlg').open) $('#dlg').showModal();
     $('#dlg').scrollTop = 0;

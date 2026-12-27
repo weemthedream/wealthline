@@ -120,8 +120,9 @@ async function finalizeWeeks(leagueId, startWeek) {
   }
 }
 
-// What a member may see: team names, scores and records. Nothing about what
-// anyone logged, no emails, no account ids and nothing from the budgeting side.
+// What a member may see: everyone's team name, scores and record, plus points per
+// category for the one team they play this week. Never what anyone logged, no
+// emails, no account ids and nothing from the budgeting side.
 async function leagueView(userId) {
   const s = await loadScoring();
   const mine = await activeMembership(userId);
@@ -170,6 +171,18 @@ async function leagueView(userId) {
       score: round(scorers.get(m.id).score.week(week).total),
       projected: round(scorers.get(m.id).score.projected(week))
     }));
+  // Points per category for this week's opponent, or the average on a bye.
+  const myGame = live.find((g) => g.member === mine.id);
+  const rivals = !myGame
+    ? []
+    : myGame.against
+      ? [myGame.against]
+      : live.map((g) => g.member).filter((id) => id !== mine.id);
+  const rivalWeeks = rivals.map((id) => scorers.get(id).score.week(week));
+  const opponentPoints = rivalWeeks.length
+    ? Object.fromEntries(s.DAILY.map((c) => [c, round(rivalWeeks.reduce((t, w) => t + w[c], 0) / rivalWeeks.length)]))
+    : null;
+
   const nameOf = (id) => (id ? teams.find((t) => t.id === id)?.team || 'Former member' : 'League average');
 
   return {
@@ -181,6 +194,7 @@ async function leagueView(userId) {
       season: season + 1,
       week: (index % s.SEASON_WEEKS) + 1,
       teams,
+      opponentPoints,
       games: live
         .filter((g, i) => !g.against || live.findIndex((x) => x.member === g.against) > i)
         .map((g) => ({ a: g.member, b: g.against, theirs: round(g.theirs) })),

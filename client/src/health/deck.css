@@ -511,6 +511,10 @@ b {
   grid-template-columns: 1fr 1fr 1fr;
   font-size: 20px;
 }
+.line.m.names {
+  font-size: 14px;
+  line-height: 20px;
+}
 .line.m .c {
   font-size: 16px;
 }
