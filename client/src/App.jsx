@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import {
   CalendarDays,
   Home,
@@ -16,7 +16,9 @@ import {
   MailWarning,
   Eye,
   EyeOff,
-  PiggyBank
+  PiggyBank,
+  HeartPulse,
+  SlidersHorizontal
 } from 'lucide-react';
 import Dashboard from './components/Dashboard.jsx';
 import Transactions from './components/Transactions.jsx';
@@ -32,6 +34,8 @@ import ResetPassword from './components/ResetPassword.jsx';
 import VerifyEmail from './components/VerifyEmail.jsx';
 import { api } from './api.js';
 import { setAmountsHidden } from './chartTheme.jsx';
+
+const HealthPage = lazy(() => import('./components/HealthPage.jsx'));
 
 function currentMonth() {
   const now = new Date();
@@ -62,6 +66,10 @@ const NAV_SECTIONS = [
     ]
   },
   {
+    heading: 'Health',
+    items: [{ id: 'health', label: 'Health', icon: HeartPulse }]
+  },
+  {
     heading: 'Planning',
     items: [
       { id: 'goals', label: 'Savings goals', short: 'Goals', icon: PiggyBank },
@@ -74,7 +82,7 @@ const NAV_SECTIONS = [
 const NAV_ITEMS = NAV_SECTIONS.flatMap((s) => s.items);
 
 // Phones get five tabs at most; the rest live behind "More".
-const PHONE_TABS = ['overview', 'transactions', 'budgets', 'goals'];
+const PHONE_TABS = ['overview', 'transactions', 'budgets', 'health'];
 const PHONE_MORE = NAV_ITEMS.filter((n) => !PHONE_TABS.includes(n.id));
 
 function MoreIcon() {
@@ -86,6 +94,12 @@ function MoreIcon() {
     </svg>
   );
 }
+
+const HEALTH_VIEWS = [
+  { id: 'entry', label: 'Entry' },
+  { id: 'matchup', label: 'Matchup' },
+  { id: 'league', label: 'League' }
+];
 
 function sectionFromHash() {
   const id = window.location.hash.replace('#', '');
@@ -175,6 +189,10 @@ function MainApp({ user, onLogout, onSignup, theme, setTheme }) {
   const [refreshKey, setRefreshKey] = useState(0);
   const [showCategories, setShowCategories] = useState(false);
   const [showMore, setShowMore] = useState(false);
+  const healthRef = useRef(null);
+  const [healthView, setHealthView] = useState('entry');
+  const [healthJoined, setHealthJoined] = useState(false);
+  const onHealthReady = useCallback((joined) => setHealthJoined(joined), []);
   const [amountsHidden, setHidden] = useState(() => {
     try {
       return localStorage.getItem('wealthline-hide-amounts') === '1';
@@ -213,6 +231,8 @@ function MainApp({ user, onLogout, onSignup, theme, setTheme }) {
   const go = (id) => {
     setShowMore(false);
     if (id === section) return;
+    setHealthView('entry');
+    setHealthJoined(false);
     window.location.hash = id;
     setSection(id);
     window.scrollTo(0, 0);
@@ -261,7 +281,7 @@ function MainApp({ user, onLogout, onSignup, theme, setTheme }) {
   );
 
   return (
-    <div className="app-shell">
+    <div className={`app-shell ${section === 'health' ? 'on-health' : ''}`}>
       <aside className="sidebar">
         <Brand />
         <nav className="side-nav" aria-label="Main">
@@ -316,6 +336,30 @@ function MainApp({ user, onLogout, onSignup, theme, setTheme }) {
           <div className="page-head">
             <h1>{current.label}</h1>
             <div className="page-controls">
+              {section === 'health' && healthJoined && (
+                <>
+                  <div className="segmented" role="group" aria-label="Health view">
+                    {HEALTH_VIEWS.map((v) => (
+                      <button
+                        key={v.id}
+                        className={healthView === v.id ? 'active' : ''}
+                        aria-pressed={healthView === v.id}
+                        onClick={() => healthRef.current?.setTab(v.id)}
+                      >
+                        {v.label}
+                      </button>
+                    ))}
+                  </div>
+                  <button
+                    className="icon-btn"
+                    onClick={() => healthRef.current?.openSettings()}
+                    aria-label="Health settings and point system"
+                    title="Health settings and point system"
+                  >
+                    <SlidersHorizontal size={16} />
+                  </button>
+                </>
+              )}
               {section === 'overview' && (
                 <div className="segmented" role="group" aria-label="Time range">
                   <button
@@ -361,6 +405,11 @@ function MainApp({ user, onLogout, onSignup, theme, setTheme }) {
           {section === 'goals' && <SavingsGoals onChange={bump} />}
           {section === 'networth' && <NetWorth />}
           {section === 'retirement' && <Retirement />}
+          {section === 'health' && (
+            <Suspense fallback={<div className="loading">Loading…</div>}>
+              <HealthPage ref={healthRef} onTab={setHealthView} onReady={onHealthReady} />
+            </Suspense>
+          )}
         </main>
       </div>
 

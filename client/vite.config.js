@@ -5,6 +5,7 @@ export default defineConfig({
   plugins: [react()],
   server: {
     port: 5173,
+    fs: { allow: ['..'] }, // health scoring is shared with the server
     proxy: {
       '/api': {
         target: 'http://localhost:4000',

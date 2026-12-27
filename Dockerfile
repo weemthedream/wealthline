@@ -4,6 +4,8 @@ WORKDIR /app/client
 COPY client/package*.json ./
 RUN npm install
 COPY client/ ./
+# The scoring rules are shared with the server (client imports ../server/health).
+COPY server/health/scoring.mjs /app/server/health/scoring.mjs
 RUN npm run build
 
 # --- Runtime image: just the API server + built frontend ---

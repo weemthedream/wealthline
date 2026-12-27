@@ -7,6 +7,8 @@ A full-stack budgeting app with per-user accounts: income/expense tracking, mont
 
 Each person who signs up gets their own private set of categories, transactions, budgets, bills, and goals — nothing is shared between accounts.
 
+Health is an opt-in section: people log their day, score up to 36 points and can play friends in a league by invite code. League members see team names, scores and records only. The point rules live in one file, `server/health/scoring.mjs`, used by both the browser and the server.
+
 ## Local development
 
 You need a Postgres database to run this even locally — the app has no other storage backend.

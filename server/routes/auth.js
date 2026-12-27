@@ -5,6 +5,7 @@ const { hashPassword, verifyPassword, createToken, requireAuth, COOKIE_NAME, coo
 const { sendPasswordResetEmail, sendVerificationEmail, emailConfigured } = require('../email');
 const { rateLimit } = require('../rateLimit');
 const { createDemoUser } = require('../demo/seedDemo');
+const { leaveLeague } = require('../health/leagues');
 
 // Set DEMO_DISABLED=true to hide the "Try the demo" button and endpoint.
 const DEMO_ENABLED = process.env.DEMO_DISABLED !== 'true';
@@ -289,7 +290,10 @@ const USER_TABLES = [
   'goals',
   'account_snapshots',
   'accounts',
-  'categories'
+  'categories',
+  'health_profiles',
+  'health_days',
+  'health_league_members'
 ];
 
 // Everything the account holds, in one file. Pairs with deletion: people should
@@ -324,6 +328,7 @@ router.delete('/account', requireAuth, async (req, res, next) => {
     if (!user || !password || !verifyPassword(password, user.password_hash)) {
       return res.status(403).json({ error: 'Enter your current password to delete your account.' });
     }
+    await leaveLeague(req.userId); // hands a league they run to someone else
     for (const table of USER_TABLES) {
       await sql(`DELETE FROM ${table} WHERE user_id = $1`, [req.userId]);
     }

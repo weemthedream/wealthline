@@ -4,6 +4,7 @@ import { TrendingUp, TrendingDown, AlertOctagon, AlertTriangle, Sparkles, Check,
 import { api } from '../api.js';
 import { ChartTooltip, axisProps, gridProps, money } from '../chartTheme.jsx';
 import CashFlow from './CashFlow.jsx';
+import HealthCard from './HealthCard.jsx';
 import { goalPlan, GOAL_COLORS } from './SavingsGoals.jsx';
 
 function formatMonthShort(month) {
@@ -539,6 +540,8 @@ export default function Dashboard({ month, refreshKey, onNavigate }) {
         />
         <GoalsSnapshot goals={goals} onNavigate={onNavigate} />
       </div>
+
+      {monthPace(month).day !== null && <HealthCard onNavigate={onNavigate} />}
 
       <div className="summary-cards">
         <div className="card kpi">

@@ -88,5 +88,21 @@ export const api = {
   updateAccount: (id, data) => request(`/accounts/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
   deleteAccount: (id) => request(`/accounts/${id}`, { method: 'DELETE' }),
 
-  getNetWorth: () => request('/networth')
+  getNetWorth: () => request('/networth'),
+
+  getHealth: () => request('/health-log'),
+  joinHealth: (data) => request('/health-log/join', { method: 'POST', body: JSON.stringify(data) }),
+  saveHealthProfile: (data) => request('/health-log/profile', { method: 'PUT', body: JSON.stringify(data) }),
+  // keepalive lets the last tap finish saving when the page is being closed.
+  saveHealthDay: (date, day) =>
+    request(`/health-log/days/${date}`, { method: 'PUT', body: JSON.stringify(day), keepalive: true }),
+  getHealthSummary: () => request('/health-log/summary'),
+  leaveHealth: () => request('/health-log', { method: 'DELETE' }),
+
+  getLeague: () => request('/leagues'),
+  createLeague: (name) => request('/leagues', { method: 'POST', body: JSON.stringify({ name }) }),
+  joinLeague: (code) => request('/leagues/join', { method: 'POST', body: JSON.stringify({ code }) }),
+  leaveLeague: () => request('/leagues/leave', { method: 'POST' }),
+  newLeagueCode: () => request('/leagues/new-code', { method: 'POST' }),
+  removeFromLeague: (id) => request(`/leagues/members/${id}`, { method: 'DELETE' })
 };
