@@ -322,7 +322,7 @@ export function mountDeck(parent, { api, onTab, onReady }) {
     <div class="row">${QUICK.map(([n], i) => `<button class="btn" id="q-${i}" data-a="quick:${i}">${n}</button>`).join('')}</div>`
         : ''
     }
-    <p class="sm soft">AI estimates the nutrition facts, so check its work. Salt is the hardest to guess. What you type here goes to an AI service.</p>`
+    <p class="sm soft">AI works out the foods and amounts, and the nutrition comes from USDA and restaurant data. Give amounts to be more exact. What you type here goes to an AI service.</p>`
       );
     }
     const V = (v, n, k, m, t) =>
@@ -719,7 +719,7 @@ export function mountDeck(parent, { api, onTab, onReady }) {
     [
       'food',
       6,
-      'Scored from the nutrition facts. Up to 1.25 each for 100 g of protein and 5 fruit and veg, and 1 each for 28 g of fiber and 1,200 calories of whole foods. Up to 0.75 for staying under 50 g of added sugar, 0.5 for 20 g of saturated fat and 0.25 for 2,300 mg of sodium. Those three unlock as you get enough of the first four, fade out by twice the limit, and the limits grow if you eat over 2,000 calories. Treats like fries, soda and alcohol earn nothing, except half their protein when they’re a real source of it. One treat is free, then 0.25 each.'
+      'Scored from the nutrition facts. Up to 1.25 each for 100 g of protein and 5 fruit and veg, and 1 each for 28 g of fiber and 1,200 calories of whole foods. Up to 0.75 for staying under 50 g of added sugar, 0.5 for 20 g of saturated fat and 0.25 for 2,300 mg of sodium. Those three unlock as you get enough of the first four, fade out by twice the limit, and the limits grow if you eat over 2,000 calories, not counting treats. Treats like fries, soda and alcohol earn nothing, except half their protein when they’re a real source of it. One treat is free, then 0.25 each.'
     ],
     ['cardio', 9, '1 for every 10 minutes, up to 90 minutes. Hard minutes count double.'],
     [
