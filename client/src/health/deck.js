@@ -12,11 +12,14 @@ import {
   clamp,
   addDays,
   mondayOf,
+  weekDays,
   daysBetween,
   lockTime,
   isEditable,
   FOOD_GOALS,
   FOOD_SERVINGS,
+  FACTS,
+  nutrition,
   blankDay,
   plate,
   createScorer
@@ -52,7 +55,9 @@ export function mountDeck(parent, { api, onTab, onReady }) {
     at = localToday(),
     cur = 'food',
     hist = [];
-  let byHand = false;
+  let byHand = false,
+    label = null, // which food's nutrition label is open
+    span = 'day'; // nutrition facts for the day or the week
   const meal = { text: '', busy: false, error: '' };
   let L = null,
     leagueState = 'idle'; // the league as the server describes it
@@ -178,17 +183,18 @@ export function mountDeck(parent, { api, onTab, onReady }) {
   }
 
   // ---------- Entry ----------
+  // Name, servings, typical nutrition facts
   const QUICK = [
-      ['Eggs and toast', [1, 0, 0, 0, 0]],
-      ['Protein shake', [1, 0, 0, 0, 0]],
-      ['Greek yogurt', [1, 0, 0, 0, 0]],
-      ['Fruit', [0, 1, 0, 0, 0]],
-      ['Salad', [0, 2, 0, 0, 0]],
-      ['Oatmeal', [0, 0, 1, 0, 0]],
-      ['Chicken rice bowl', [1, 1, 0, 0, 0]],
-      ['Nuts', [0, 0, 0, 0, 1]],
-      ['Soda or sweets', [0, 0, 0, 1, 0]],
-      ['Fast food', [1, 0, 0, 1, 0]]
+      ['Eggs and toast', [1, 0, 0, 0, 0], [370, 23, 30, 2, 3, 17, 5, 520]],
+      ['Protein shake', [1, 0, 0, 0, 0], [150, 25, 6, 1, 1, 3, 1, 200]],
+      ['Greek yogurt', [1, 0, 0, 0, 0], [130, 17, 8, 0, 0, 4, 2, 60]],
+      ['Fruit', [0, 1, 0, 0, 0], [95, 1, 25, 4, 0, 0, 0, 1]],
+      ['Salad', [0, 2, 0, 0, 0], [120, 3, 12, 4, 1, 7, 1, 200]],
+      ['Oatmeal', [0, 0, 1, 0, 0], [160, 6, 28, 4, 0, 3, 1, 10]],
+      ['Chicken rice bowl', [1, 1, 0, 0, 0], [520, 36, 62, 4, 2, 13, 3, 850]],
+      ['Nuts', [0, 0, 0, 0, 1], [170, 6, 6, 3, 0, 15, 2, 1]],
+      ['Soda or sweets', [0, 0, 0, 1, 0], [180, 1, 40, 0, 36, 2, 1, 50]],
+      ['Fast food', [1, 0, 0, 1, 0], [550, 26, 45, 3, 7, 28, 10, 1050]]
     ],
     PN = ['protein', 'fruit or veg', 'fiber carbs', 'treat', 'healthy fat'],
     FOODS = ['Protein', 'Fruit and veg', 'Fiber carbs', 'Treats', 'Healthy fats'],
@@ -209,6 +215,51 @@ export function mountDeck(parent, { api, onTab, onReady }) {
       screen: d.sc == null ? 'Not logged' : d.sc ? 'Under 4 h' : 'Over 4 h',
       social: d.so == null ? 'Not logged' : mins(d.so).replace(/( h \d+) min/, '$1')
     }[c];
+  }
+  const amount = (v, j) => Math.round(v).toLocaleString() + (FACTS[j].unit && ' ' + FACTS[j].unit);
+  // One food's label, opened by tapping it.
+  const foodLabel = (f) =>
+    `<div class="facts">${FACTS.map((x, j) => `<div><span class="soft">${x.name}</span><strong>${amount(f[j], j)}</strong></div>`).join('')}</div>`;
+  // Totals for the day, or the average logged day this week.
+  function factsCard(d) {
+    const days =
+        span === 'day'
+          ? [d.eats]
+          : weekDays(mondayOf(at))
+              .filter((k) => k <= today() && S.days[k])
+              .map((k) => me().get(k).eats)
+              .filter((e) => nutrition(e).known),
+      n = days.map(nutrition),
+      count = Math.max(1, n.length),
+      t = FACTS.map((_, j) => n.reduce((a, x) => a + x.totals[j], 0) / count),
+      missing = n.reduce((a, x) => a + x.missing, 0),
+      any = n.some((x) => x.known),
+      bar = (j) => {
+        const { name, goal, limit } = FACTS[j],
+          of = goal || limit,
+          v = Math.round(t[j]);
+        return `<div class="fact"><div class="head"><span>${name}</span><span><strong>${amount(v, j)}</strong> <span class="soft">${limit ? (v > limit ? `${amount(v - limit, j)} over` : `limit ${amount(limit, j)}`) : `of ${amount(goal, j)}`}</span></span></div><span class="meter"><u style="width:${clamp((v / of) * 100, 0, 100)}%"></u></span></div>`;
+      };
+    return `<div class="field" id="facts"><h3>Nutrition facts</h3>
+    <div class="grid two">${[
+      ['day', at === today() ? 'Today' : 'This day'],
+      ['week', 'Week average']
+    ]
+      .map(([v, x]) => `<button class="btn" id="n-${v}" data-a="span:${v}" aria-pressed="${span === v}">${x}</button>`)
+      .join('')}</div></div>${
+      any
+        ? `<div class="item"><div><div class="val">${amount(t[0], 0)}</div><div class="sm soft">calories${span === 'week' ? ' a day' : ''}</div></div><div class="sm r tally"><strong>${amount(t[2], 2)}</strong> <span class="soft">carbs</span><br><strong>${amount(t[5], 5)}</strong> <span class="soft">fat</span></div></div>
+    <div class="field"><h3>Get enough</h3>${bar(1)}${bar(3)}</div>
+    <div class="field"><h3>Stay under</h3>${bar(4)}${bar(6)}${bar(7)}</div>
+    <p class="sm soft">${missing ? `${missing} ${missing > 1 ? 'foods have' : 'food has'} no facts, so the real total is higher. ` : ''}These are estimates and salt is the roughest one. They don’t change your points.</p>`
+        : empty(
+            span === 'week'
+              ? 'Nothing to average yet this week.'
+              : d.eats.length
+                ? 'These foods were added without nutrition facts. Describe the next one and they’ll show here.'
+                : 'Describe what you eat and the totals build here.'
+          )
+    }`;
   }
   function panel(d, pr) {
     const p = pr.pts,
@@ -233,7 +284,7 @@ export function mountDeck(parent, { api, onTab, onReady }) {
         ? `<div class="list">${d.eats
             .map(
               (x, i) =>
-                `<div class="item"><div>${esc(x.n)}<div class="sm soft">${[
+                `<div><div class="item"><${x.f ? `button class="what" id="l-${i}" data-a="label:${i}" aria-expanded="${label === i}"` : 'div'}>${esc(x.n)}<div class="sm soft">${[
                   esc(x.t || ''),
                   ...x.g.map((v, j) => (v ? (v > 1 ? v + ' ' : '') + PN[j] + (j >= 3 && v > 1 ? 's' : '') : '')),
                   x.g.some(Boolean) ? '' : 'no points either way'
@@ -241,12 +292,13 @@ export function mountDeck(parent, { api, onTab, onReady }) {
                   .filter(Boolean)
                   .join(
                     ', '
-                  )}</div></div><strong aria-label="${f1(worth[i])} points">${worth[i] > 0.04 ? '+' : ''}${f1(worth[i])}</strong><button class="icon" id="e-${i}" data-a="uneat:${i}" aria-label="Remove ${esc(x.n)}">${X}</button></div>`
+                  )}</div>${x.f ? `<div class="sm more">${amount(x.f[0], 0)} calories${ico('<path d="M6 9l6 6 6-6"/>', 16)}</div></button>` : '</div>'}<strong aria-label="${f1(worth[i])} points">${worth[i] > 0.04 ? '+' : ''}${f1(worth[i])}</strong><button class="icon" id="e-${i}" data-a="uneat:${i}" aria-label="Remove ${esc(x.n)}">${X}</button></div>${x.f && label === i ? foodLabel(x.f) : ''}</div>`
             )
             .reverse()
             .join('')}</div>`
         : empty('Nothing yet. Describe a meal or a snack to start.')
     }</div>
+    ${factsCard(d)}
     <button class="btn" id="b-hand" data-a="hand" aria-expanded="${byHand}">${byHand ? 'Hide the buttons' : 'Add by hand'}</button>${
       byHand
         ? `<div class="grid serve">${SHOWN.map((j) => `<button class="btn" id="s-${j}" data-a="serve:${j}">${FOODS[j]}<small>+ 1</small></button>`).join('')}</div>
@@ -254,7 +306,7 @@ export function mountDeck(parent, { api, onTab, onReady }) {
     <div class="row">${QUICK.map(([n], i) => `<button class="btn" id="q-${i}" data-a="quick:${i}">${n}</button>`).join('')}</div>`
         : ''
     }
-    <p class="sm soft">AI counts the servings, so check its work. What you type here goes to an AI service.</p>`
+    <p class="sm soft">AI counts the servings and nutrition facts, so check its work. What you type here goes to an AI service.</p>`
       );
     }
     const V = (v, n, k, m, t) =>
@@ -651,7 +703,7 @@ export function mountDeck(parent, { api, onTab, onReady }) {
     [
       'food',
       6,
-      '0.5 for each good serving, up to 12 a day: 4 protein, 5 fruit and veg, 2 fiber-rich carbs and 1 healthy fat. Your first treat is free, and each one after costs 0.5. White rice, white bread and regular pasta don’t add or cost anything.'
+      '0.5 for each good serving, up to 12 a day: 4 protein, 5 fruit and veg, 2 fiber-rich carbs and 1 healthy fat. Your first treat is free, and each one after costs 0.5. White rice, white bread and regular pasta don’t add or cost anything. Nutrition facts are there to learn from and don’t change points.'
     ],
     ['cardio', 9, '1 for every 10 minutes, up to 90 minutes. Hard minutes count double.'],
     [
@@ -690,7 +742,7 @@ export function mountDeck(parent, { api, onTab, onReady }) {
       : ''
   }
   <div class="card"><h2>Your data</h2><p class="soft">What you log is saved to your Wealthline account and only you can see it. Food descriptions are also sent to an AI service to count the servings, without your name or email. If you’re in a league, it sees your team name, scores and record, and the team you play each week sees your points in each category. The export and delete options in Wealthline’s settings include Health.</p><button class="btn" id="b-wipe" data-a="wipe">Leave Health and erase my log</button></div>
-  <p class="sm soft">This is for general wellness, not medical advice. Point values are our own, based on published health guidance. If tracking food ever stops feeling good, skip it and talk with someone you trust.</p></div>`;
+  <p class="sm soft">This is for general wellness, not medical advice. Point values are our own, based on published health guidance. Nutrition facts are estimates. Fiber goals and limits are FDA daily values for a 2,000 calorie diet, so yours may differ. If tracking food ever stops feeling good, skip it and talk with someone you trust.</p></div>`;
     if (!$('#dlg').open) $('#dlg').showModal();
     $('#dlg').scrollTop = 0;
   }
@@ -850,10 +902,12 @@ export function mountDeck(parent, { api, onTab, onReady }) {
       A.cat(c);
     },
     move: (n) => {
+      label = null;
       at = addDays(at, +n);
       render();
     },
     open: (k) => {
+      label = null;
       at = k;
       showTab('entry');
     },
@@ -861,7 +915,16 @@ export function mountDeck(parent, { api, onTab, onReady }) {
       edit(FOODS[j] + ' added', (d) =>
         d.eats.push({ n: FOODS[j], g: FOODS.map((_, x) => (x == j ? 1 : 0)), t: stamp() })
       ),
-    quick: (i) => edit(QUICK[i][0] + ' added', (d) => d.eats.push({ n: QUICK[i][0], g: QUICK[i][1], t: stamp() })),
+    quick: (i) =>
+      edit(QUICK[i][0] + ' added', (d) => d.eats.push({ n: QUICK[i][0], g: QUICK[i][1], t: stamp(), f: QUICK[i][2] })),
+    label: (i) => {
+      label = label === +i ? null : +i;
+      render();
+    },
+    span: (v) => {
+      span = v;
+      render();
+    },
     hand: () => {
       byHand = !byHand;
       render();
@@ -901,7 +964,10 @@ export function mountDeck(parent, { api, onTab, onReady }) {
         render();
       }
     },
-    uneat: (i) => edit('Removed', (d) => d.eats.splice(+i, 1)),
+    uneat: (i) => {
+      label = null;
+      edit('Removed', (d) => d.eats.splice(+i, 1));
+    },
     wa: (v) => edit('Water updated', bump('wa', 400)(v)),
     mv: (v) => edit('Cardio updated', bump('mv', CARDIO_CAP)(v)),
     mh: (v) => edit('Cardio updated', bump('mv', CARDIO_CAP)(v)),
@@ -944,6 +1010,7 @@ export function mountDeck(parent, { api, onTab, onReady }) {
     undo: () => {
       const h = hist.pop();
       if (!h) return;
+      label = null;
       at = h[0];
       S.days[at] = h[1] ?? blankDay();
       save(at);

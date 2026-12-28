@@ -48,7 +48,7 @@ export const isEditable = (key, { start, today, now = Date.now() }) =>
 
 // ---------- one day ----------
 export const blankDay = () => ({
-  eats: [], // [{ n: name, g: [protein, fruit and veg, fiber carbs, treats, healthy fats], t: time }]
+  eats: [], // [{ n: name, g: [protein, fruit and veg, fiber carbs, treats, healthy fats], t: time, f?: nutrition facts }]
   wa: 0, // water, ounces
   mv: 0, // cardio minutes (hard minutes already doubled)
   st: 0, // strength minutes
@@ -73,7 +73,8 @@ export function cleanDay(input) {
       .map((e) => ({
         n: String(e.n ?? '').slice(0, 60),
         t: String(e.t ?? '').slice(0, 12),
-        g: [0, 1, 2, 3, 4].map((j) => Math.round(num(e.g[j], 9)))
+        g: [0, 1, 2, 3, 4].map((j) => Math.round(num(e.g[j], 9))),
+        ...(Array.isArray(e.f) && { f: FACTS.map((_, j) => Math.round(num(e.f[j], 9999))) })
       })),
     wa: num(d.wa, 400),
     mv: num(d.mv, CARDIO_CAP),
@@ -102,6 +103,29 @@ export function plate(eats) {
   const k = FOOD_GOALS.map((_, j) => eats.reduce((t, x) => t + (x.g[j] || 0), 0));
   const good = FOOD_GOALS.reduce((t, goal, j) => t + Math.min(k[j], goal), 0);
   return { k, good, pts: Math.max(0, good - Math.max(0, k[3] - 1)) / 2 };
+}
+
+// Estimated nutrition facts, in the order they're stored on each food. They're
+// for information only and never change the score. A goal is something to reach
+// and a limit is something to stay under: the FDA daily values, except protein,
+// which matches the four palms above.
+export const FACTS = [
+  { name: 'Calories', unit: '' },
+  { name: 'Protein', unit: 'g', goal: 100 },
+  { name: 'Carbs', unit: 'g' },
+  { name: 'Fiber', unit: 'g', goal: 28 },
+  { name: 'Added sugar', unit: 'g', limit: 50 },
+  { name: 'Fat', unit: 'g' },
+  { name: 'Saturated fat', unit: 'g', limit: 20 },
+  { name: 'Sodium', unit: 'mg', limit: 2300 }
+];
+export function nutrition(eats) {
+  const known = eats.filter((x) => x.f);
+  return {
+    totals: FACTS.map((_, j) => known.reduce((t, x) => t + (x.f[j] || 0), 0)),
+    known: known.length,
+    missing: eats.length - known.length
+  };
 }
 
 export const cardioPoints = (d) => Math.min(CARDIO_CAP, d.mv) / 10;
