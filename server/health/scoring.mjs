@@ -48,7 +48,7 @@ export const isEditable = (key, { start, today, now = Date.now() }) =>
 
 // ---------- one day ----------
 export const blankDay = () => ({
-  eats: [], // [{ n: name, g: [protein, fruit and veg, fiber carbs, treats, healthy fats], t: time }]
+  eats: [], // [{ n: name, g: [protein, fruit and veg, fiber carbs, treats, healthy fats], t: time, f?: nutrition facts }]
   wa: 0, // water, ounces
   mv: 0, // cardio minutes (hard minutes already doubled)
   st: 0, // strength minutes
@@ -73,7 +73,8 @@ export function cleanDay(input) {
       .map((e) => ({
         n: String(e.n ?? '').slice(0, 60),
         t: String(e.t ?? '').slice(0, 12),
-        g: [0, 1, 2, 3, 4].map((j) => Math.round(num(e.g[j], 9)))
+        g: [0, 1, 2, 3, 4].map((j) => Math.round(num(e.g[j], 9))),
+        ...(Array.isArray(e.f) && { f: FACTS.map((_, j) => Math.round(num(e.f[j], 9999))) })
       })),
     wa: num(d.wa, 400),
     mv: num(d.mv, CARDIO_CAP),
@@ -91,17 +92,75 @@ export function cleanDay(input) {
   return day;
 }
 
-// Food is twelve good servings at half a point each. The targets follow what
-// tracks best with health and fitness: enough protein, five fruit and veg,
-// fiber-rich carbs over refined ones, and a healthy fat. Servings past a target
-// add nothing, so eating more than you need never pays. The first treat is
-// free and each one after it takes half a point back.
-export const FOOD_GOALS = [4, 5, 2, 0, 1]; // protein, fruit and veg, fiber carbs, treats, healthy fats
-export const FOOD_SERVINGS = 12;
+// Estimated nutrition facts, in the order they're stored on each food (`f`).
+export const FACTS = [
+  { name: 'Calories', unit: '' },
+  { name: 'Protein', unit: 'g' },
+  { name: 'Carbs', unit: 'g' },
+  { name: 'Fiber', unit: 'g' },
+  { name: 'Added sugar', unit: 'g' },
+  { name: 'Fat', unit: 'g' },
+  { name: 'Saturated fat', unit: 'g' },
+  { name: 'Sodium', unit: 'mg' }
+];
+// Foods without facts (added as a plain serving, or logged before facts
+// existed) use a typical serving of each group in `g`.
+const TYPICAL = [
+  [170, 25, 1, 0, 0, 6, 2, 150], // protein
+  [70, 1, 16, 3, 0, 0, 0, 20], // fruit and veg
+  [120, 4, 22, 5, 0, 2, 0, 60], // fiber carbs
+  [220, 2, 28, 1, 18, 10, 4, 180], // treats
+  [160, 5, 5, 3, 0, 14, 2, 10] // healthy fats
+];
+export const factsOf = (x) => x.f || FACTS.map((_, i) => TYPICAL.reduce((t, row, j) => t + row[i] * (x.g[j] || 0), 0));
+
+// Food is worth 6 points, laid out like the USDA's Healthy Eating Index: things
+// to get enough of, and things to stay under.
+//
+// "Enough" points grow evenly up to the goal, then stop. "Under" points are
+// full up to the limit and gone at twice the limit. Limits are the FDA daily
+// values, and grow in step for anyone eating over 2,000 calories.
+// "Under" points unlock as "enough" points come in, so an empty day scores
+// nothing and skipping meals never pays.
+export const FOOD_PARTS = [
+  { id: 'protein', name: 'Protein', unit: 'g', max: 1.5, goal: 100 },
+  { id: 'fiber', name: 'Fiber', unit: 'g', max: 1.5, goal: 28 },
+  { id: 'veg', name: 'Fruit and veg', unit: '', max: 1.5, goal: 5 },
+  { id: 'sugar', name: 'Added sugar', unit: 'g', max: 0.75, limit: 50 },
+  { id: 'satfat', name: 'Saturated fat', unit: 'g', max: 0.5, limit: 20 },
+  { id: 'sodium', name: 'Sodium', unit: 'mg', max: 0.25, limit: 2300 } // least, because it's the hardest to estimate
+];
+const ENOUGH = FOOD_PARTS.filter((p) => p.goal).reduce((t, p) => t + p.max, 0);
+// For what a label misses, like alcohol and heavily processed food.
+export const TREAT_COST = 0.25;
+
 export function plate(eats) {
-  const k = FOOD_GOALS.map((_, j) => eats.reduce((t, x) => t + (x.g[j] || 0), 0));
-  const good = FOOD_GOALS.reduce((t, goal, j) => t + Math.min(k[j], goal), 0);
-  return { k, good, pts: Math.max(0, good - Math.max(0, k[3] - 1)) / 2 };
+  const totals = FACTS.map((_, i) => eats.reduce((t, x) => t + (factsOf(x)[i] || 0), 0));
+  const count = (j) => eats.reduce((t, x) => t + (x.g[j] || 0), 0);
+  const treats = count(3);
+  const amounts = {
+    protein: totals[1],
+    fiber: totals[3],
+    veg: count(1),
+    sugar: totals[4],
+    satfat: totals[6],
+    sodium: totals[7]
+  };
+  const stretch = Math.max(1, totals[0] / 2000);
+  let enough = 0;
+  const parts = FOOD_PARTS.map((p) => {
+    const amount = amounts[p.id];
+    if (p.goal) {
+      const pts = p.max * Math.min(1, amount / p.goal);
+      enough += pts;
+      return { ...p, amount, pts };
+    }
+    const limit = p.limit * stretch;
+    return { ...p, amount, limit, pts: p.max * clamp(2 - amount / limit, 0, 1) * (enough / ENOUGH) };
+  });
+  const cost = TREAT_COST * Math.max(0, treats - 1);
+  const pts = Math.round(Math.max(0, parts.reduce((t, p) => t + p.pts, 0) - cost) * 10) / 10;
+  return { totals, parts, treats, cost, pts };
 }
 
 export const cardioPoints = (d) => Math.min(CARDIO_CAP, d.mv) / 10;

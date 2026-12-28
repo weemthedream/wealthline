@@ -405,6 +405,56 @@ b {
   flex: 1;
   overflow-wrap: anywhere;
 }
+.fact .head {
+  flex-wrap: wrap;
+  gap: 0 16px;
+}
+.plate .val {
+  font-size: 32px;
+  line-height: 40px;
+  white-space: nowrap;
+}
+.what {
+  flex: 1;
+  text-align: left;
+  overflow-wrap: anywhere;
+  border-radius: 8px;
+}
+.more {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.more svg {
+  transition: transform 0.15s;
+}
+.what[aria-expanded='true'] .more svg {
+  transform: rotate(180deg);
+}
+.facts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px 24px;
+  margin: 8px 0;
+  padding: 16px;
+  border-radius: 16px;
+  background: var(--raise);
+  font-size: 14px;
+  line-height: 20px;
+}
+.facts p {
+  grid-column: 1 / -1;
+}
+.facts div {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+.fact {
+  display: grid;
+  gap: 8px;
+  padding: 4px 0;
+}
 .item .icon {
   margin-right: -16px;
 }
@@ -773,6 +823,9 @@ ol {
 }
 
 @container (max-width:342px) {
+  .facts {
+    grid-template-columns: 1fr;
+  }
   .tile {
     padding: 16px 8px;
   }
