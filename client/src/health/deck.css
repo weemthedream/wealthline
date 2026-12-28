@@ -409,10 +409,9 @@ b {
   flex-wrap: wrap;
   gap: 0 16px;
 }
-.item > .tally {
-  flex: none;
-}
-.item .val {
+.plate .val {
+  font-size: 32px;
+  line-height: 40px;
   white-space: nowrap;
 }
 .what {
@@ -442,6 +441,9 @@ b {
   background: var(--raise);
   font-size: 14px;
   line-height: 20px;
+}
+.facts p {
+  grid-column: 1 / -1;
 }
 .facts div {
   display: flex;

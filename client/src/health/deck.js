@@ -16,10 +16,9 @@ import {
   daysBetween,
   lockTime,
   isEditable,
-  FOOD_GOALS,
-  FOOD_SERVINGS,
   FACTS,
-  nutrition,
+  FOOD_PARTS,
+  factsOf,
   blankDay,
   plate,
   createScorer
@@ -166,20 +165,23 @@ export function mountDeck(parent, { api, onTab, onReady }) {
     v = clamp(v, 0, DAY_MAX);
     return `<svg viewBox="8 4 346 212" aria-hidden="true"><path class="road" d="${LAP}"/><path class="grid0" d="M96 194V214"/><path class="run" pathLength="36" d="${LAP}" stroke-dasharray="${v} 72" ${v ? '' : 'visibility="hidden"'}/><path class="car" pathLength="36" d="${LAP}" stroke-dasharray=".001 72" stroke-dashoffset="${-v}"/></svg>`;
   };
-  // Twelve wedges, one per good serving, grouped by food.
-  function wedges(k) {
-    const pt = (r, a) => (r * Math.sin(a)).toFixed(1) + ' ' + (-r * Math.cos(a)).toFixed(1);
-    let s = '',
-      n = 0;
-    [0, 4, 2, 1].forEach((j) => {
-      const goal = FOOD_GOALS[j];
-      for (let i = 0; i < goal; i++, n++) {
-        const a = ((n * 30 + (i ? 1.2 : 3.4)) * Math.PI) / 180,
-          b = ((n * 30 + 30 - (i < goal - 1 ? 1.2 : 3.4)) * Math.PI) / 180;
-        s += `<path fill="${i < k[j] ? '#fff' : '#36423a'}" d="M${pt(24, a)}L${pt(48, a)}A48 48 0 0 1 ${pt(48, b)}L${pt(24, b)}A24 24 0 0 0 ${pt(24, a)}Z"/>`;
-      }
-    });
-    return s;
+  // The food ring: one arc per part of the score, as long as the points it's
+  // worth, filled as far as you've earned.
+  function ring(parts) {
+    const pt = (r, a) => (r * Math.sin(a)).toFixed(1) + ' ' + (-r * Math.cos(a)).toFixed(1),
+      arc = (a, b, fill) =>
+        `<path fill="${fill}" d="M${pt(26, a)}L${pt(48, a)}A48 48 0 0 1 ${pt(48, b)}L${pt(26, b)}A26 26 0 0 0 ${pt(26, a)}Z"/>`,
+      turn = (Math.PI * 2) / 6;
+    let from = 0,
+      out = '';
+    for (const { max, pts } of parts) {
+      const a = from * turn + 0.035,
+        b = (from + max) * turn - 0.035;
+      out += arc(a, b, '#36423a');
+      if (pts > 0.02) out += arc(a, a + (b - a) * (pts / max), '#fff');
+      from += max;
+    }
+    return out;
   }
 
   // ---------- Entry ----------
@@ -196,7 +198,6 @@ export function mountDeck(parent, { api, onTab, onReady }) {
       ['Soda or sweets', [0, 0, 0, 1, 0], [180, 1, 40, 0, 36, 2, 1, 50]],
       ['Fast food', [1, 0, 0, 1, 0], [550, 26, 45, 3, 7, 28, 10, 1050]]
     ],
-    PN = ['protein', 'fruit or veg', 'fiber carbs', 'treat', 'healthy fat'],
     FOODS = ['Protein', 'Fruit and veg', 'Fiber carbs', 'Treats', 'Healthy fats'],
     SHOWN = [0, 1, 2, 4, 3]; // treats last
   const picks = (a, l, cls = '', on) =>
@@ -205,7 +206,7 @@ export function mountDeck(parent, { api, onTab, onReady }) {
     `<div class="grid">${l.map(([v, t], i) => `<button class="btn${i === main ? ' cta' : ''}" id="c-${a}-${i}" data-a="${a}:${v}">${t}</button>`).join('')}</div>`;
   function short(c, d) {
     return {
-      food: plate(d.eats).good + ' of ' + FOOD_SERVINGS,
+      food: f1(plate(d.eats).pts) + ' of 6',
       water: Math.round(d.wa) + ' of ' + S.water + ' oz',
       sleep: d.sl == null ? 'Not logged' : hm(d.sl).replace(' min', ''),
       cardio: d.rest && !d.mv ? 'Rest day' : Math.min(d.mv, CARDIO_CAP) + ' of 90 min',
@@ -216,49 +217,64 @@ export function mountDeck(parent, { api, onTab, onReady }) {
       social: d.so == null ? 'Not logged' : mins(d.so).replace(/( h \d+) min/, '$1')
     }[c];
   }
-  const amount = (v, j) => Math.round(v).toLocaleString() + (FACTS[j].unit && ' ' + FACTS[j].unit);
+  const measure = (v, unit) => Math.round(v).toLocaleString() + (unit && ' ' + unit);
+  const amount = (v, j) => measure(v, FACTS[j].unit);
   // One food's label, opened by tapping it.
-  const foodLabel = (f) =>
-    `<div class="facts">${FACTS.map((x, j) => `<div><span class="soft">${x.name}</span><strong>${amount(f[j], j)}</strong></div>`).join('')}</div>`;
-  // Totals for the day, or the average logged day this week.
-  function factsCard(d) {
-    const days =
+  const foodLabel = (f, x) =>
+    `<div class="facts">${FACTS.map((a, j) => `<div><span class="soft">${a.name}</span><strong>${amount(f[j], j)}</strong></div>`).join('')}<div><span class="soft">Fruit and veg</span><strong>${x.g[1]}</strong></div><div><span class="soft">Treats</span><strong>${x.g[3]}</strong></div>${x.f ? '' : '<p class="soft">Typical amounts, since this was added without details.</p>'}</div>`;
+  const HELP = {
+    protein: 'Protein is your biggest gap. Chicken, fish, eggs, Greek yogurt or a shake would help most.',
+    fiber: 'Fiber is your biggest gap. Beans, oats, berries or whole grains would help most.',
+    veg: 'Fruit and veg is your biggest gap. A big salad or two pieces of fruit would help most.'
+  };
+  // Where the points came from: the day, or the average logged day this week.
+  function foodPoints(d) {
+    const days = (
         span === 'day'
           ? [d.eats]
           : weekDays(mondayOf(at))
               .filter((k) => k <= today() && S.days[k])
               .map((k) => me().get(k).eats)
-              .filter((e) => nutrition(e).known),
-      n = days.map(nutrition),
-      count = Math.max(1, n.length),
-      t = FACTS.map((_, j) => n.reduce((a, x) => a + x.totals[j], 0) / count),
-      missing = n.reduce((a, x) => a + x.missing, 0),
-      any = n.some((x) => x.known),
-      bar = (j) => {
-        const { name, goal, limit } = FACTS[j],
-          of = goal || limit,
-          v = Math.round(t[j]);
-        return `<div class="fact"><div class="head"><span>${name}</span><span><strong>${amount(v, j)}</strong> <span class="soft">${limit ? (v > limit ? `${amount(v - limit, j)} over` : `limit ${amount(limit, j)}`) : `of ${amount(goal, j)}`}</span></span></div><span class="meter"><u style="width:${clamp((v / of) * 100, 0, 100)}%"></u></span></div>`;
-      };
-    return `<div class="field" id="facts"><h3>Nutrition facts</h3>
+              .filter((e) => e.length)
+      ).map(plate),
+      mean = (pick) => days.reduce((t, x) => t + pick(x), 0) / Math.max(1, days.length),
+      parts = FOOD_PARTS.map((p, i) => ({
+        ...p,
+        amount: mean((x) => x.parts[i].amount),
+        pts: mean((x) => x.parts[i].pts),
+        limit: p.limit && (mean((x) => x.parts[i].limit) || p.limit)
+      })),
+      treats = mean((x) => x.treats),
+      cost = mean((x) => x.cost),
+      row = (p) => {
+        const over = p.limit && Math.round(p.amount) > Math.round(p.limit),
+          num = (v) => (p.unit ? measure(v, p.unit) : String(Math.round(v * 10) / 10)),
+          note = p.goal
+            ? `${num(p.amount)} of ${num(p.goal)}`
+            : `${num(p.amount)}, ${over ? num(p.amount - p.limit) + ' over' : 'limit ' + num(p.limit)}`;
+        return `<div class="fact"><div class="head"><span>${p.name}</span><span><span class="sm soft">${note}</span> <strong>${p.pts.toFixed(2)}</strong></span></div><span class="meter"><u style="width:${clamp((p.amount / (p.goal || p.limit)) * 100, 0, 100)}%"></u></span></div>`;
+      },
+      group = (title, list) =>
+        `<div class="field"><div class="head"><h3>${title}</h3><span class="sm soft">${list.reduce((t, p) => t + p.pts, 0).toFixed(2)} of ${list.reduce((t, p) => t + p.max, 0)} points</span></div>${list.map(row).join('')}</div>`,
+      enough = parts.filter((p) => p.goal),
+      gap = enough.reduce((a, p) => (p.max - p.pts > a.max - a.pts ? p : a)),
+      any = days.some((x) => x.totals[0] || x.parts.some((p) => p.amount));
+    return `<div class="field" id="facts"><h3>How your food scored</h3>
     <div class="grid two">${[
       ['day', at === today() ? 'Today' : 'This day'],
       ['week', 'Week average']
     ]
       .map(([v, x]) => `<button class="btn" id="n-${v}" data-a="span:${v}" aria-pressed="${span === v}">${x}</button>`)
       .join('')}</div></div>${
-      any
-        ? `<div class="item"><div><div class="val">${amount(t[0], 0)}</div><div class="sm soft">calories${span === 'week' ? ' a day' : ''}</div></div><div class="sm r tally"><strong>${amount(t[2], 2)}</strong> <span class="soft">carbs</span><br><strong>${amount(t[5], 5)}</strong> <span class="soft">fat</span></div></div>
-    <div class="field"><h3>Get enough</h3>${bar(1)}${bar(3)}</div>
-    <div class="field"><h3>Stay under</h3>${bar(4)}${bar(6)}${bar(7)}</div>
-    <p class="sm soft">${missing ? `${missing} ${missing > 1 ? 'foods have' : 'food has'} no facts, so the real total is higher. ` : ''}These are estimates and salt is the roughest one. They don’t change your points.</p>`
-        : empty(
-            span === 'week'
-              ? 'Nothing to average yet this week.'
-              : d.eats.length
-                ? 'These foods were added without nutrition facts. Describe the next one and they’ll show here.'
-                : 'Describe what you eat and the totals build here.'
-          )
+      any || span === 'day'
+        ? `${group('Get enough', enough)}${group(
+            'Stay under',
+            parts.filter((p) => p.limit)
+          )}
+    <div class="head"><span>Treats</span><span><span class="sm soft">${Math.round(treats * 10) / 10}, first is free</span> <strong>${cost ? '−' : ''}${cost.toFixed(2)}</strong></span></div>
+    ${any ? `<p class="soft">${gap.max - gap.pts < 0.1 ? 'You’re getting enough of everything. Nice work.' : HELP[gap.id]}</p>` : ''}
+    <p class="sm soft">“Stay under” points unlock as you get enough of the good stuff, so skipping meals never pays.</p>`
+        : empty('Nothing to average yet this week.')
     }`;
   }
   function panel(d, pr) {
@@ -278,27 +294,26 @@ export function mountDeck(parent, { api, onTab, onReady }) {
         `<div class="field"><label for="i-meal">What did you eat?</label><textarea id="i-meal" rows="2" maxlength="300" enterkeyhint="done" placeholder="Chicken burrito bowl and an apple" aria-describedby="e-meal"></textarea></div>
     <p class="soft err" id="e-meal" role="alert"${meal.error ? '' : ' hidden'}>${esc(meal.error)}</p>
     <button class="btn cta" id="b-meal" data-a="eat"${meal.busy ? ' disabled' : ''}>${meal.busy ? 'Scoring your food' : 'Score it'}</button>
-    <div class="plate"><svg viewBox="-50 -50 100 100" role="img" aria-label="Plate: ${e.good} of ${FOOD_SERVINGS} good servings">${wedges(e.k)}<text y="6.5" text-anchor="middle" font-size="19" font-weight="600" fill="currentColor">${f1(p.food)}</text></svg><p class="sm soft">${[0, 1, 2, 4].map((j) => `${FOODS[j]} ${Math.min(e.k[j], FOOD_GOALS[j])} of ${FOOD_GOALS[j]}`).join('<br>')}<br>Treats ${e.k[3]}, 1 is free</p></div>
+    <div class="plate"><svg viewBox="-50 -50 100 100" role="img" aria-label="Food score ${f1(p.food)} of 6">${ring(e.parts)}<text y="6.5" text-anchor="middle" font-size="19" font-weight="600" fill="currentColor">${f1(p.food)}</text></svg><div><div class="val">${amount(e.totals[0], 0)}</div><p class="sm soft">calories<br>${amount(e.totals[1], 1)} protein<br>${amount(e.totals[2], 2)} carbs<br>${amount(e.totals[5], 5)} fat</p></div></div>
     <div class="field"><h3>Eaten so far</h3>${
       d.eats.length
         ? `<div class="list">${d.eats
-            .map(
-              (x, i) =>
-                `<div><div class="item"><${x.f ? `button class="what" id="l-${i}" data-a="label:${i}" aria-expanded="${label === i}"` : 'div'}>${esc(x.n)}<div class="sm soft">${[
+            .map((x, i) => {
+              const f = factsOf(x),
+                t = x.g[3],
+                about = [
                   esc(x.t || ''),
-                  ...x.g.map((v, j) => (v ? (v > 1 ? v + ' ' : '') + PN[j] + (j >= 3 && v > 1 ? 's' : '') : '')),
-                  x.g.some(Boolean) ? '' : 'no points either way'
-                ]
-                  .filter(Boolean)
-                  .join(
-                    ', '
-                  )}</div>${x.f ? `<div class="sm more">${amount(x.f[0], 0)} calories${ico('<path d="M6 9l6 6 6-6"/>', 16)}</div></button>` : '</div>'}<strong aria-label="${f1(worth[i])} points">${worth[i] > 0.04 ? '+' : ''}${f1(worth[i])}</strong><button class="icon" id="e-${i}" data-a="uneat:${i}" aria-label="Remove ${esc(x.n)}">${X}</button></div>${x.f && label === i ? foodLabel(x.f) : ''}</div>`
-            )
+                  f[1] && amount(f[1], 1) + ' protein',
+                  f[3] && amount(f[3], 3) + ' fiber',
+                  t && (t > 1 ? t + ' treats' : 'treat')
+                ];
+              return `<div><div class="item"><button class="what" id="l-${i}" data-a="label:${i}" aria-expanded="${label === i}">${esc(x.n)}<div class="sm soft">${about.filter(Boolean).join(', ')}</div><div class="sm more">${amount(f[0], 0)} calories${ico('<path d="M6 9l6 6 6-6"/>', 16)}</div></button><strong aria-label="${f1(worth[i])} points">${worth[i] > 0.04 ? '+' : ''}${f1(worth[i])}</strong><button class="icon" id="e-${i}" data-a="uneat:${i}" aria-label="Remove ${esc(x.n)}">${X}</button></div>${label === i ? foodLabel(f, x) : ''}</div>`;
+            })
             .reverse()
             .join('')}</div>`
         : empty('Nothing yet. Describe a meal or a snack to start.')
     }</div>
-    ${factsCard(d)}
+    ${foodPoints(d)}
     <button class="btn" id="b-hand" data-a="hand" aria-expanded="${byHand}">${byHand ? 'Hide the buttons' : 'Add by hand'}</button>${
       byHand
         ? `<div class="grid serve">${SHOWN.map((j) => `<button class="btn" id="s-${j}" data-a="serve:${j}">${FOODS[j]}<small>+ 1</small></button>`).join('')}</div>
@@ -306,7 +321,7 @@ export function mountDeck(parent, { api, onTab, onReady }) {
     <div class="row">${QUICK.map(([n], i) => `<button class="btn" id="q-${i}" data-a="quick:${i}">${n}</button>`).join('')}</div>`
         : ''
     }
-    <p class="sm soft">AI counts the servings and nutrition facts, so check its work. What you type here goes to an AI service.</p>`
+    <p class="sm soft">AI estimates the nutrition facts, so check its work. Salt is the hardest to guess. What you type here goes to an AI service.</p>`
       );
     }
     const V = (v, n, k, m, t) =>
@@ -468,7 +483,7 @@ export function mountDeck(parent, { api, onTab, onReady }) {
   }
   function entry() {
     const d = me().get(at),
-      pr = { ...progress(at, d), k: plate(d.eats).k },
+      pr = progress(at, d),
       T = today(),
       lab = at === T ? 'Today' : at === addDays(T, -1) ? 'Yesterday' : weekday(at),
       tot = DAILY.reduce((a, c) => a + pr.pts[c], 0),
@@ -703,7 +718,7 @@ export function mountDeck(parent, { api, onTab, onReady }) {
     [
       'food',
       6,
-      '0.5 for each good serving, up to 12 a day: 4 protein, 5 fruit and veg, 2 fiber-rich carbs and 1 healthy fat. Your first treat is free, and each one after costs 0.5. White rice, white bread and regular pasta don’t add or cost anything. Nutrition facts are there to learn from and don’t change points.'
+      'Scored from the nutrition facts. Up to 1.5 each for 100 g of protein, 28 g of fiber and 5 fruit and veg. Up to 0.75 for staying under 50 g of added sugar, 0.5 for 20 g of saturated fat and 0.25 for 2,300 mg of sodium. Those three unlock as you get enough of the first three, fade out by twice the limit, and the limits grow if you eat over 2,000 calories. One treat is free, then 0.25 each.'
     ],
     ['cardio', 9, '1 for every 10 minutes, up to 90 minutes. Hard minutes count double.'],
     [
