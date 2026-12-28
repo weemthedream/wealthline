@@ -48,7 +48,7 @@ export const isEditable = (key, { start, today, now = Date.now() }) =>
 
 // ---------- one day ----------
 export const blankDay = () => ({
-  eats: [], // [{ n: name, g: [protein, plants, carbs, treats], t: time }]
+  eats: [], // [{ n: name, g: [protein, fruit and veg, fiber carbs, treats, healthy fats], t: time }]
   wa: 0, // water, ounces
   mv: 0, // cardio minutes (hard minutes already doubled)
   st: 0, // strength minutes
@@ -73,7 +73,7 @@ export function cleanDay(input) {
       .map((e) => ({
         n: String(e.n ?? '').slice(0, 60),
         t: String(e.t ?? '').slice(0, 12),
-        g: [0, 1, 2, 3].map((j) => Math.round(num(e.g[j], 9)))
+        g: [0, 1, 2, 3, 4].map((j) => Math.round(num(e.g[j], 9)))
       })),
     wa: num(d.wa, 400),
     mv: num(d.mv, CARDIO_CAP),
@@ -91,12 +91,17 @@ export function cleanDay(input) {
   return day;
 }
 
+// Food is twelve good servings at half a point each. The targets follow what
+// tracks best with health and fitness: enough protein, five fruit and veg,
+// fiber-rich carbs over refined ones, and a healthy fat. Servings past a target
+// add nothing, so eating more than you need never pays. The first treat is
+// free and each one after it takes half a point back.
+export const FOOD_GOALS = [4, 5, 2, 0, 1]; // protein, fruit and veg, fiber carbs, treats, healthy fats
+export const FOOD_SERVINGS = 12;
 export function plate(eats) {
-  const k = [0, 1, 2, 3].map((j) => eats.reduce((t, x) => t + x.g[j], 0));
-  const good = Math.min(k[0], 3) + Math.min(k[1], 5) + Math.min(k[2], 2);
-  // One treat is free. The treat point starts once three good servings are in.
-  const treat = good >= 3 ? Math.max(0, 1 - 0.5 * Math.max(0, k[3] - 1)) : 0;
-  return { k, good, pts: good / 2 + treat };
+  const k = FOOD_GOALS.map((_, j) => eats.reduce((t, x) => t + (x.g[j] || 0), 0));
+  const good = FOOD_GOALS.reduce((t, goal, j) => t + Math.min(k[j], goal), 0);
+  return { k, good, pts: Math.max(0, good - Math.max(0, k[3] - 1)) / 2 };
 }
 
 export const cardioPoints = (d) => Math.min(CARDIO_CAP, d.mv) / 10;

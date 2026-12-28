@@ -2,12 +2,16 @@ const express = require('express');
 const { sql } = require('../database');
 const { requireAuth } = require('../auth');
 const { loadScoring, leaveLeague } = require('../health/leagues');
+const { readFood } = require('../health/foodAi');
+const { bucketKey, countRecent, recordAttempt } = require('../rateLimit');
 
 // The Health section: opt-in, private to the account. /api/health is already
 // the uptime check, so this lives at /api/health-log.
 const router = express.Router();
 router.use(requireAuth);
 
+const FOOD_CHARS = 300;
+const FOOD_PER_DAY = 30; // descriptions per account, so nobody can run up the AI bill
 const HISTORY_DAYS = 130; // enough for four-week averages and a full season
 
 const cleanTeam = (team) =>
@@ -90,6 +94,40 @@ router.put('/days/:date', async (req, res, next) => {
       ON CONFLICT (user_id, date) DO UPDATE SET data = EXCLUDED.data, updated_at = now()
     `;
     res.status(204).end();
+  } catch (err) {
+    next(err);
+  }
+});
+
+// "Two eggs and toast" in, servings out. Nothing is stored here: the browser
+// adds the result to the day and saves it like any other entry.
+router.post('/food', async (req, res, next) => {
+  try {
+    const text = String(req.body?.text ?? '')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, FOOD_CHARS);
+    if (!text) return res.status(400).json({ error: 'Type what you ate first.' });
+    if (req.user.is_demo) {
+      return res.status(403).json({ error: 'Food AI needs a real account. In the demo, add it by hand.' });
+    }
+    if (!(await getProfile(req.userId))) return res.status(404).json({ error: 'Join Health first' });
+    const bucket = bucketKey('food-ai', req.userId);
+    if ((await countRecent(bucket, 24 * 60)) >= FOOD_PER_DAY) {
+      return res.status(429).json({ error: `That’s ${FOOD_PER_DAY} descriptions in a day. Add the rest by hand.` });
+    }
+    await recordAttempt(bucket);
+    let items;
+    try {
+      items = await readFood(text, req);
+    } catch (err) {
+      console.error(err.message);
+      // Not 503: the browser retries those, and each retry would be another AI call.
+      return res.status(502).json({ error: 'The food AI didn’t answer. Try again, or add it by hand.' });
+    }
+    if (!items.length)
+      return res.status(422).json({ error: 'That doesn’t look like food. Try “chicken wrap and an apple”.' });
+    res.json({ items });
   } catch (err) {
     next(err);
   }

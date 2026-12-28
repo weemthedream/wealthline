@@ -96,6 +96,7 @@ export const api = {
   // keepalive lets the last tap finish saving when the page is being closed.
   saveHealthDay: (date, day) =>
     request(`/health-log/days/${date}`, { method: 'PUT', body: JSON.stringify(day), keepalive: true }),
+  scoreFood: (text) => request('/health-log/food', { method: 'POST', body: JSON.stringify({ text }) }),
   getHealthSummary: () => request('/health-log/summary'),
   leaveHealth: () => request('/health-log', { method: 'DELETE' }),
 

@@ -15,6 +15,8 @@ import {
   daysBetween,
   lockTime,
   isEditable,
+  FOOD_GOALS,
+  FOOD_SERVINGS,
   blankDay,
   plate,
   createScorer
@@ -50,6 +52,8 @@ export function mountDeck(parent, { api, onTab, onReady }) {
     at = localToday(),
     cur = 'food',
     hist = [];
+  let byHand = false;
+  const meal = { text: '', busy: false, error: '' };
   let L = null,
     leagueState = 'idle'; // the league as the server describes it
   const today = localToday,
@@ -157,20 +161,16 @@ export function mountDeck(parent, { api, onTab, onReady }) {
     v = clamp(v, 0, DAY_MAX);
     return `<svg viewBox="8 4 346 212" aria-hidden="true"><path class="road" d="${LAP}"/><path class="grid0" d="M96 194V214"/><path class="run" pathLength="36" d="${LAP}" stroke-dasharray="${v} 72" ${v ? '' : 'visibility="hidden"'}/><path class="car" pathLength="36" d="${LAP}" stroke-dasharray=".001 72" stroke-dashoffset="${-v}"/></svg>`;
   };
-  function wedges(k, flat) {
+  // Twelve wedges, one per good serving, grouped by food.
+  function wedges(k) {
     const pt = (r, a) => (r * Math.sin(a)).toFixed(1) + ' ' + (-r * Math.cos(a)).toFixed(1);
-    let s = '';
-    [
-      [0, 0, 90, 3],
-      [1, 180, 360, 5],
-      [2, 90, 180, 2]
-    ].forEach(([j, a0, a1, n]) => {
-      const A0 = a0 + 2,
-        A1 = a1 - 2;
-      for (let i = 0; i < n; i++) {
-        const w = (A1 - A0) / n,
-          a = ((A0 + i * w + 1.4) * Math.PI) / 180,
-          b = ((A0 + (i + 1) * w - 1.4) * Math.PI) / 180;
+    let s = '',
+      n = 0;
+    [0, 4, 2, 1].forEach((j) => {
+      const goal = FOOD_GOALS[j];
+      for (let i = 0; i < goal; i++, n++) {
+        const a = ((n * 30 + (i ? 1.2 : 3.4)) * Math.PI) / 180,
+          b = ((n * 30 + 30 - (i < goal - 1 ? 1.2 : 3.4)) * Math.PI) / 180;
         s += `<path fill="${i < k[j] ? '#fff' : '#36423a'}" d="M${pt(24, a)}L${pt(48, a)}A48 48 0 0 1 ${pt(48, b)}L${pt(24, b)}A24 24 0 0 0 ${pt(24, a)}Z"/>`;
       }
     });
@@ -179,24 +179,27 @@ export function mountDeck(parent, { api, onTab, onReady }) {
 
   // ---------- Entry ----------
   const QUICK = [
-      ['Eggs and toast', [1, 0, 1, 0]],
-      ['Protein shake', [1, 0, 0, 0]],
-      ['Fruit', [0, 1, 0, 0]],
-      ['Salad', [0, 2, 0, 0]],
-      ['Chicken rice bowl', [1, 2, 1, 0]],
-      ['Yogurt', [1, 0, 0, 0]],
-      ['Trail mix', [1, 0, 1, 0]],
-      ['Soda or sweets', [0, 0, 0, 1]],
-      ['Fast food', [1, 0, 0, 1]]
+      ['Eggs and toast', [1, 0, 0, 0, 0]],
+      ['Protein shake', [1, 0, 0, 0, 0]],
+      ['Greek yogurt', [1, 0, 0, 0, 0]],
+      ['Fruit', [0, 1, 0, 0, 0]],
+      ['Salad', [0, 2, 0, 0, 0]],
+      ['Oatmeal', [0, 0, 1, 0, 0]],
+      ['Chicken rice bowl', [1, 1, 0, 0, 0]],
+      ['Nuts', [0, 0, 0, 0, 1]],
+      ['Soda or sweets', [0, 0, 0, 1, 0]],
+      ['Fast food', [1, 0, 0, 1, 0]]
     ],
-    PN = ['protein', 'plants', 'carbs', 'treat'];
+    PN = ['protein', 'fruit or veg', 'fiber carbs', 'treat', 'healthy fat'],
+    FOODS = ['Protein', 'Fruit and veg', 'Fiber carbs', 'Treats', 'Healthy fats'],
+    SHOWN = [0, 1, 2, 4, 3]; // treats last
   const picks = (a, l, cls = '', on) =>
     `<div class="grid ${cls}">${l.map(([v, t], i) => `<button class="btn" id="c-${a}-${i}" data-a="${a}:${v}"${on === undefined ? '' : ` aria-pressed="${on === v}"`}>${t}</button>`).join('')}</div>`;
   const adds = (a, l, main) =>
     `<div class="grid">${l.map(([v, t], i) => `<button class="btn${i === main ? ' cta' : ''}" id="c-${a}-${i}" data-a="${a}:${v}">${t}</button>`).join('')}</div>`;
   function short(c, d) {
     return {
-      food: plate(d.eats).good + ' of 10',
+      food: plate(d.eats).good + ' of ' + FOOD_SERVINGS,
       water: Math.round(d.wa) + ' of ' + S.water + ' oz',
       sleep: d.sl == null ? 'Not logged' : hm(d.sl).replace(' min', ''),
       cardio: d.rest && !d.mv ? 'Rest day' : Math.min(d.mv, CARDIO_CAP) + ' of 90 min',
@@ -217,38 +220,41 @@ export function mountDeck(parent, { api, onTab, onReady }) {
         `<p class="soft">Today scores your usual average, so rest up. Turn it off below if you’d rather log.</p>`
       );
     if (cur === 'food') {
-      const e = plate(d.eats);
+      const e = plate(d.eats),
+        worth = d.eats.map((x, i) => plate(d.eats.slice(0, i + 1)).pts - plate(d.eats.slice(0, i)).pts);
       return (
         h('Food', pt(f1(p.food), 6)) +
-        `<div class="plate"><svg viewBox="-50 -50 100 100" role="img" aria-label="Plate: ${e.good} of 10 servings">${wedges(e.k)}<text y="6.5" text-anchor="middle" font-size="19" font-weight="600" fill="currentColor">${f1(p.food)}</text></svg><p class="sm soft">Tap a serving each time you eat. Protein is a palm, plants a fist, carbs a cupped hand.</p></div>
-    <div class="grid four serve">${[
-      ['Protein', 3],
-      ['Plants', 5],
-      ['Carbs', 2],
-      ['Treat', 0]
-    ]
-      .map(
-        ([n, m], j) =>
-          `<button class="btn${m ? ' cta' : ''}" id="s-${j}" data-a="serve:${j}">${n}<small>${m ? e.k[j] + ' of ' + m : e.k[j] ? e.k[j] : '1 free'}</small></button>`
-      )
-      .join('')}</div>
-    <div class="field"><h3>Quick adds</h3><div class="row">${QUICK.map(([n], i) => `<button class="btn" id="q-${i}" data-a="quick:${i}">${n}</button>`).join('')}</div></div>
+        `<div class="field"><label for="i-meal">What did you eat?</label><textarea id="i-meal" rows="2" maxlength="300" enterkeyhint="done" placeholder="Chicken burrito bowl and an apple" aria-describedby="e-meal"></textarea></div>
+    <p class="soft err" id="e-meal" role="alert"${meal.error ? '' : ' hidden'}>${esc(meal.error)}</p>
+    <button class="btn cta" id="b-meal" data-a="eat"${meal.busy ? ' disabled' : ''}>${meal.busy ? 'Scoring your food' : 'Score it'}</button>
+    <div class="plate"><svg viewBox="-50 -50 100 100" role="img" aria-label="Plate: ${e.good} of ${FOOD_SERVINGS} good servings">${wedges(e.k)}<text y="6.5" text-anchor="middle" font-size="19" font-weight="600" fill="currentColor">${f1(p.food)}</text></svg><p class="sm soft">${[0, 1, 2, 4].map((j) => `${FOODS[j]} ${Math.min(e.k[j], FOOD_GOALS[j])} of ${FOOD_GOALS[j]}`).join('<br>')}<br>Treats ${e.k[3]}, 1 is free</p></div>
     <div class="field"><h3>Eaten so far</h3>${
       d.eats.length
         ? `<div class="list">${d.eats
             .map(
               (x, i) =>
-                `<div class="item"><div>${esc(x.n)}<div class="sm soft">${esc(x.t || '')}${x.t ? ', ' : ''}${x.g
-                  .map((v, j) => (v ? (v > 1 ? v + ' ' : '') + PN[j] : ''))
+                `<div class="item"><div>${esc(x.n)}<div class="sm soft">${[
+                  esc(x.t || ''),
+                  ...x.g.map((v, j) => (v ? (v > 1 ? v + ' ' : '') + PN[j] + (j >= 3 && v > 1 ? 's' : '') : '')),
+                  x.g.some(Boolean) ? '' : 'no points either way'
+                ]
                   .filter(Boolean)
                   .join(
                     ', '
-                  )}</div></div><button class="icon" id="e-${i}" data-a="uneat:${i}" aria-label="Remove ${esc(x.n)}">${X}</button></div>`
+                  )}</div></div><strong aria-label="${f1(worth[i])} points">${worth[i] > 0.04 ? '+' : ''}${f1(worth[i])}</strong><button class="icon" id="e-${i}" data-a="uneat:${i}" aria-label="Remove ${esc(x.n)}">${X}</button></div>`
             )
             .reverse()
             .join('')}</div>`
-        : empty('Nothing yet. Your first serving starts the plate.')
-    }</div>`
+        : empty('Nothing yet. Describe a meal or a snack to start.')
+    }</div>
+    <button class="btn" id="b-hand" data-a="hand" aria-expanded="${byHand}">${byHand ? 'Hide the buttons' : 'Add by hand'}</button>${
+      byHand
+        ? `<div class="grid serve">${SHOWN.map((j) => `<button class="btn" id="s-${j}" data-a="serve:${j}">${FOODS[j]}<small>+ 1</small></button>`).join('')}</div>
+    <p class="sm soft">Protein is a palm, fruit and veg a fist, carbs a cupped hand, fats a thumb of oil or a small handful of nuts. Fiber carbs are whole grains, beans and potatoes that aren’t fried.</p>
+    <div class="row">${QUICK.map(([n], i) => `<button class="btn" id="q-${i}" data-a="quick:${i}">${n}</button>`).join('')}</div>`
+        : ''
+    }
+    <p class="sm soft">AI counts the servings, so check its work. What you type here goes to an AI service.</p>`
       );
     }
     const V = (v, n, k, m, t) =>
@@ -499,7 +505,7 @@ export function mountDeck(parent, { api, onTab, onReady }) {
         cL = d.rest ? 0 : Math.min(20, CARDIO_CAP - d.mv);
       plus(sL / 5, `Do ${sL} minutes of strength`, 'strength');
       plus(cL / 10, `Move for ${cL} minutes`, 'cardio');
-      plus(plate([...d.eats, { g: [1, 2, 1, 0] }]).pts - pl.pts, 'Eat a full plate at your next meal', 'food');
+      plus(plate([...d.eats, { g: [1, 2, 1, 0, 0] }]).pts - pl.pts, 'Eat a full plate at your next meal', 'food');
       if (d.sl == null) plus(4, 'Log last night’s sleep', 'sleep');
       if (d.sc == null) plus(1, 'Finish under 4 hours of screen time', 'screen');
       plus((Math.min(1, (d.wa + 20) / S.water) - Math.min(1, d.wa / S.water)) * 2, 'Drink 20 ounces of water', 'water');
@@ -645,7 +651,7 @@ export function mountDeck(parent, { api, onTab, onReady }) {
     [
       'food',
       6,
-      '0.5 a serving for 3 protein, 5 plants and 2 carbs, from any meal or snack. 1 more for keeping treats to one, once you’ve logged 3 servings.'
+      '0.5 for each good serving, up to 12 a day: 4 protein, 5 fruit and veg, 2 fiber-rich carbs and 1 healthy fat. Your first treat is free, and each one after costs 0.5. White rice, white bread and regular pasta don’t add or cost anything.'
     ],
     ['cardio', 9, '1 for every 10 minutes, up to 90 minutes. Hard minutes count double.'],
     [
@@ -683,7 +689,7 @@ export function mountDeck(parent, { api, onTab, onReady }) {
         }<button class="btn" id="b-leave" data-a="leaveLeague">Leave this league</button></div>`
       : ''
   }
-  <div class="card"><h2>Your data</h2><p class="soft">What you log is saved to your Wealthline account and only you can see it. If you’re in a league, it sees your team name, scores and record, and the team you play each week sees your points in each category. The export and delete options in Wealthline’s settings include Health.</p><button class="btn" id="b-wipe" data-a="wipe">Leave Health and erase my log</button></div>
+  <div class="card"><h2>Your data</h2><p class="soft">What you log is saved to your Wealthline account and only you can see it. Food descriptions are also sent to an AI service to count the servings, without your name or email. If you’re in a league, it sees your team name, scores and record, and the team you play each week sees your points in each category. The export and delete options in Wealthline’s settings include Health.</p><button class="btn" id="b-wipe" data-a="wipe">Leave Health and erase my log</button></div>
   <p class="sm soft">This is for general wellness, not medical advice. Point values are our own, based on published health guidance. If tracking food ever stops feeling good, skip it and talk with someone you trust.</p></div>`;
     if (!$('#dlg').open) $('#dlg').showModal();
     $('#dlg').scrollTop = 0;
@@ -692,15 +698,44 @@ export function mountDeck(parent, { api, onTab, onReady }) {
   // ---------- drawing ----------
   const skeleton = (n) =>
     `<div class="stack" role="status" aria-label="Loading">${Array.from({ length: n }, () => '<div class="sk" style="height:176px"></div>').join('')}</div>`;
+  // Redraws change what's on the page in place. Swapping the whole view out makes
+  // Safari lose its scroll position, which threw people to the top on every tap.
+  let drawn = null;
+  function patch(view, html) {
+    const next = document.createElement('template');
+    next.innerHTML = html;
+    sync(view, next.content);
+  }
+  function sync(from, to) {
+    const want = [...to.childNodes];
+    while (from.childNodes.length > want.length) from.lastChild.remove();
+    want.forEach((b, i) => {
+      const a = from.childNodes[i];
+      if (!a) from.append(b);
+      else if (a.nodeName !== b.nodeName || a.id !== b.id) a.replaceWith(b);
+      else if (b.nodeType !== 1) {
+        if (a.data !== b.data) a.data = b.data;
+      } else {
+        for (const { name } of [...a.attributes]) if (!b.hasAttribute(name)) a.removeAttribute(name);
+        for (const { name, value } of b.attributes) if (a.getAttribute(name) !== value) a.setAttribute(name, value);
+        if (a.nodeName !== 'TEXTAREA') sync(a, b);
+      }
+    });
+  }
   const typing = () => /^(INPUT|TEXTAREA)$/.test(root.activeElement?.tagName || '');
   function render() {
     if (!ready || gone) return;
     const f = root.activeElement?.id;
     if (at > today() || !editable(at)) at = today();
     const was = glance();
-    $('#view').innerHTML = tab === 'entry' ? entry() : tab === 'matchup' ? matchup() : leagueView();
+    const html = tab === 'entry' ? entry() : tab === 'matchup' ? matchup() : leagueView();
+    if (drawn === tab) patch($('#view'), html);
+    else $('#view').innerHTML = html;
+    drawn = tab;
+    const box = $('#i-meal');
+    if (box && box.value !== meal.text) box.value = meal.text;
     glow(was);
-    if (f && f !== 'b-undo') root.getElementById(f)?.focus({ preventScroll: true });
+    if (f && f !== 'b-undo' && root.activeElement?.id !== f) root.getElementById(f)?.focus({ preventScroll: true });
   }
   // After a tap, show what changed: the score counts, the bar and the lap move from where they were.
   const still = () => matchMedia('(prefers-reduced-motion:reduce)').matches || !Element.prototype.animate;
@@ -720,9 +755,10 @@ export function mountDeck(parent, { api, onTab, onReady }) {
   };
   const count = (el, a, b, ms) => {
     const t0 = performance.now(),
+      run = (count.run = {}), // a newer count takes over
       go = (t) => {
-        if (!el.isConnected) return;
-        const q = Math.min(1, (t - t0) / ms);
+        if (!el.isConnected || count.run !== run) return;
+        const q = clamp((t - t0) / ms, 0, 1);
         el.textContent = f1(a + (b - a) * (1 - (1 - q) ** 3));
         if (q < 1) requestAnimationFrame(go);
       };
@@ -770,19 +806,19 @@ export function mountDeck(parent, { api, onTab, onReady }) {
   }
 
   // ---------- actions ----------
-  function edit(label, fn) {
-    if (!editable(at)) return;
-    const before = S.days[at] ? structuredClone(S.days[at]) : null,
-      d = me().get(at);
+  function edit(label, fn, k = at) {
+    if (!editable(k)) return;
+    const before = S.days[k] ? structuredClone(S.days[k]) : null,
+      d = me().get(k);
     d.eats = [...d.eats];
     fn(d);
     if (JSON.stringify(d) === JSON.stringify(before ?? blankDay())) {
       say('Already at the limit');
       return;
     }
-    hist.push([at, before]);
-    S.days[at] = d;
-    save(at);
+    hist.push([k, before]);
+    S.days[k] = d;
+    save(k);
     render();
     say(label, true);
   }
@@ -822,14 +858,49 @@ export function mountDeck(parent, { api, onTab, onReady }) {
       showTab('entry');
     },
     serve: (j) =>
-      edit(['Protein', 'Plants', 'Carbs', 'Treat'][j] + ' added', (d) =>
-        d.eats.push({
-          n: ['Protein', 'Plants', 'Carbs', 'Treat'][j],
-          g: [0, 1, 2, 3].map((x) => (x == j ? 1 : 0)),
-          t: stamp()
-        })
+      edit(FOODS[j] + ' added', (d) =>
+        d.eats.push({ n: FOODS[j], g: FOODS.map((_, x) => (x == j ? 1 : 0)), t: stamp() })
       ),
     quick: (i) => edit(QUICK[i][0] + ' added', (d) => d.eats.push({ n: QUICK[i][0], g: QUICK[i][1], t: stamp() })),
+    hand: () => {
+      byHand = !byHand;
+      render();
+    },
+    eat: async () => {
+      const text = meal.text.trim(),
+        k = at,
+        t = stamp();
+      if (meal.busy) return;
+      if (!text) {
+        meal.error = 'Type what you ate first.';
+        render();
+        $('#i-meal').focus();
+        return;
+      }
+      meal.busy = true;
+      meal.error = '';
+      $('#i-meal').blur(); // puts the phone keyboard away so the result is in view
+      render();
+      try {
+        const { items } = await api.scoreFood(text);
+        meal.busy = false;
+        if (gone || !ready) return;
+        if (meal.text.trim() === text) meal.text = '';
+        const was = plate(me().get(k).eats).pts,
+          pts = plate([...me().get(k).eats, ...items]).pts - was;
+        edit(
+          `${items.length > 1 ? items.length + ' foods' : 'Food'} added, ${pts > 0.04 ? '+' : ''}${f1(pts)}`,
+          (d) => d.eats.push(...items.map((x) => ({ ...x, t }))),
+          k
+        );
+      } catch (e) {
+        meal.busy = false;
+        if (gone || !ready) return;
+        meal.error = e.status ? e.message : 'Can’t reach Wealthline. Check your connection and try again.';
+        if (e.status !== 400 && e.status !== 422) byHand = true;
+        render();
+      }
+    },
     uneat: (i) => edit('Removed', (d) => d.eats.splice(+i, 1)),
     wa: (v) => edit('Water updated', bump('wa', 400)(v)),
     mv: (v) => edit('Cardio updated', bump('mv', CARDIO_CAP)(v)),
@@ -976,6 +1047,8 @@ export function mountDeck(parent, { api, onTab, onReady }) {
 
   function welcome() {
     ready = false;
+    drawn = null;
+    Object.assign(meal, { text: '', busy: false, error: '' });
     tab = 'entry';
     onReady(false);
     $('#view').innerHTML =
@@ -1013,6 +1086,7 @@ export function mountDeck(parent, { api, onTab, onReady }) {
     A[a]?.(rest.join(':'));
   });
   root.addEventListener('input', (e) => {
+    if (e.target.id === 'i-meal') meal.text = e.target.value;
     if (e.target.id === 'i-team') {
       S.team = e.target.value.trim() || 'My team';
       save('profile');
@@ -1021,8 +1095,10 @@ export function mountDeck(parent, { api, onTab, onReady }) {
     }
   });
   root.addEventListener('keydown', (e) => {
-    const a = { 'h-team': 'start', 'i-code': 'joinLeague', 'i-league': 'createLeague' }[e.target.id];
-    if (e.key === 'Enter' && a) A[a]();
+    const a = { 'h-team': 'start', 'i-code': 'joinLeague', 'i-league': 'createLeague', 'i-meal': 'eat' }[e.target.id];
+    if (e.key !== 'Enter' || !a || e.shiftKey || e.isComposing) return;
+    e.preventDefault();
+    A[a]();
   });
   let seen = today();
   const wake = () => {

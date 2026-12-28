@@ -63,4 +63,4 @@ function rateLimit(rules) {
   };
 }
 
-module.exports = { rateLimit, clientIp };
+module.exports = { rateLimit, clientIp, bucketKey, countRecent, recordAttempt };
