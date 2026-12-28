@@ -15,6 +15,8 @@ import {
   daysBetween,
   lockTime,
   isEditable,
+  FOOD_GOALS,
+  FOOD_SERVINGS,
   blankDay,
   plate,
   createScorer
@@ -159,20 +161,16 @@ export function mountDeck(parent, { api, onTab, onReady }) {
     v = clamp(v, 0, DAY_MAX);
     return `<svg viewBox="8 4 346 212" aria-hidden="true"><path class="road" d="${LAP}"/><path class="grid0" d="M96 194V214"/><path class="run" pathLength="36" d="${LAP}" stroke-dasharray="${v} 72" ${v ? '' : 'visibility="hidden"'}/><path class="car" pathLength="36" d="${LAP}" stroke-dasharray=".001 72" stroke-dashoffset="${-v}"/></svg>`;
   };
-  function wedges(k, flat) {
+  // Twelve wedges, one per good serving, grouped by food.
+  function wedges(k) {
     const pt = (r, a) => (r * Math.sin(a)).toFixed(1) + ' ' + (-r * Math.cos(a)).toFixed(1);
-    let s = '';
-    [
-      [0, 0, 90, 3],
-      [1, 180, 360, 5],
-      [2, 90, 180, 2]
-    ].forEach(([j, a0, a1, n]) => {
-      const A0 = a0 + 2,
-        A1 = a1 - 2;
-      for (let i = 0; i < n; i++) {
-        const w = (A1 - A0) / n,
-          a = ((A0 + i * w + 1.4) * Math.PI) / 180,
-          b = ((A0 + (i + 1) * w - 1.4) * Math.PI) / 180;
+    let s = '',
+      n = 0;
+    [0, 4, 2, 1].forEach((j) => {
+      const goal = FOOD_GOALS[j];
+      for (let i = 0; i < goal; i++, n++) {
+        const a = ((n * 30 + (i ? 1.2 : 3.4)) * Math.PI) / 180,
+          b = ((n * 30 + 30 - (i < goal - 1 ? 1.2 : 3.4)) * Math.PI) / 180;
         s += `<path fill="${i < k[j] ? '#fff' : '#36423a'}" d="M${pt(24, a)}L${pt(48, a)}A48 48 0 0 1 ${pt(48, b)}L${pt(24, b)}A24 24 0 0 0 ${pt(24, a)}Z"/>`;
       }
     });
@@ -181,24 +179,27 @@ export function mountDeck(parent, { api, onTab, onReady }) {
 
   // ---------- Entry ----------
   const QUICK = [
-      ['Eggs and toast', [1, 0, 1, 0]],
-      ['Protein shake', [1, 0, 0, 0]],
-      ['Fruit', [0, 1, 0, 0]],
-      ['Salad', [0, 2, 0, 0]],
-      ['Chicken rice bowl', [1, 2, 1, 0]],
-      ['Yogurt', [1, 0, 0, 0]],
-      ['Trail mix', [1, 0, 1, 0]],
-      ['Soda or sweets', [0, 0, 0, 1]],
-      ['Fast food', [1, 0, 0, 1]]
+      ['Eggs and toast', [1, 0, 0, 0, 0]],
+      ['Protein shake', [1, 0, 0, 0, 0]],
+      ['Greek yogurt', [1, 0, 0, 0, 0]],
+      ['Fruit', [0, 1, 0, 0, 0]],
+      ['Salad', [0, 2, 0, 0, 0]],
+      ['Oatmeal', [0, 0, 1, 0, 0]],
+      ['Chicken rice bowl', [1, 1, 0, 0, 0]],
+      ['Nuts', [0, 0, 0, 0, 1]],
+      ['Soda or sweets', [0, 0, 0, 1, 0]],
+      ['Fast food', [1, 0, 0, 1, 0]]
     ],
-    PN = ['protein', 'plants', 'carbs', 'treat'];
+    PN = ['protein', 'fruit or veg', 'fiber carbs', 'treat', 'healthy fat'],
+    FOODS = ['Protein', 'Fruit and veg', 'Fiber carbs', 'Treats', 'Healthy fats'],
+    SHOWN = [0, 1, 2, 4, 3]; // treats last
   const picks = (a, l, cls = '', on) =>
     `<div class="grid ${cls}">${l.map(([v, t], i) => `<button class="btn" id="c-${a}-${i}" data-a="${a}:${v}"${on === undefined ? '' : ` aria-pressed="${on === v}"`}>${t}</button>`).join('')}</div>`;
   const adds = (a, l, main) =>
     `<div class="grid">${l.map(([v, t], i) => `<button class="btn${i === main ? ' cta' : ''}" id="c-${a}-${i}" data-a="${a}:${v}">${t}</button>`).join('')}</div>`;
   function short(c, d) {
     return {
-      food: plate(d.eats).good + ' of 10',
+      food: plate(d.eats).good + ' of ' + FOOD_SERVINGS,
       water: Math.round(d.wa) + ' of ' + S.water + ' oz',
       sleep: d.sl == null ? 'Not logged' : hm(d.sl).replace(' min', ''),
       cardio: d.rest && !d.mv ? 'Rest day' : Math.min(d.mv, CARDIO_CAP) + ' of 90 min',
@@ -226,13 +227,7 @@ export function mountDeck(parent, { api, onTab, onReady }) {
         `<div class="field"><label for="i-meal">What did you eat?</label><textarea id="i-meal" rows="2" maxlength="300" enterkeyhint="done" placeholder="Chicken burrito bowl and an apple" aria-describedby="e-meal"></textarea></div>
     <p class="soft err" id="e-meal" role="alert"${meal.error ? '' : ' hidden'}>${esc(meal.error)}</p>
     <button class="btn cta" id="b-meal" data-a="eat"${meal.busy ? ' disabled' : ''}>${meal.busy ? 'Scoring your food' : 'Score it'}</button>
-    <div class="plate"><svg viewBox="-50 -50 100 100" role="img" aria-label="Plate: ${e.good} of 10 servings">${wedges(e.k)}<text y="6.5" text-anchor="middle" font-size="19" font-weight="600" fill="currentColor">${f1(p.food)}</text></svg><p class="sm soft">${[
-      ['Protein', 3],
-      ['Plants', 5],
-      ['Carbs', 2]
-    ]
-      .map(([n, m], j) => `${n} ${Math.min(e.k[j], m)} of ${m}`)
-      .join('<br>')}<br>Treats ${e.k[3]}, 1 is free</p></div>
+    <div class="plate"><svg viewBox="-50 -50 100 100" role="img" aria-label="Plate: ${e.good} of ${FOOD_SERVINGS} good servings">${wedges(e.k)}<text y="6.5" text-anchor="middle" font-size="19" font-weight="600" fill="currentColor">${f1(p.food)}</text></svg><p class="sm soft">${[0, 1, 2, 4].map((j) => `${FOODS[j]} ${Math.min(e.k[j], FOOD_GOALS[j])} of ${FOOD_GOALS[j]}`).join('<br>')}<br>Treats ${e.k[3]}, 1 is free</p></div>
     <div class="field"><h3>Eaten so far</h3>${
       d.eats.length
         ? `<div class="list">${d.eats
@@ -240,7 +235,8 @@ export function mountDeck(parent, { api, onTab, onReady }) {
               (x, i) =>
                 `<div class="item"><div>${esc(x.n)}<div class="sm soft">${[
                   esc(x.t || ''),
-                  ...x.g.map((v, j) => (v ? (v > 1 ? v + ' ' : '') + PN[j] + (j === 3 && v > 1 ? 's' : '') : ''))
+                  ...x.g.map((v, j) => (v ? (v > 1 ? v + ' ' : '') + PN[j] + (j >= 3 && v > 1 ? 's' : '') : '')),
+                  x.g.some(Boolean) ? '' : 'no points either way'
                 ]
                   .filter(Boolean)
                   .join(
@@ -253,10 +249,8 @@ export function mountDeck(parent, { api, onTab, onReady }) {
     }</div>
     <button class="btn" id="b-hand" data-a="hand" aria-expanded="${byHand}">${byHand ? 'Hide the buttons' : 'Add by hand'}</button>${
       byHand
-        ? `<div class="grid four serve">${['Protein', 'Plants', 'Carbs', 'Treat']
-            .map((n, j) => `<button class="btn" id="s-${j}" data-a="serve:${j}">${n}<small>+ 1</small></button>`)
-            .join('')}</div>
-    <p class="sm soft">Protein is a palm, plants a fist, carbs a cupped hand.</p>
+        ? `<div class="grid serve">${SHOWN.map((j) => `<button class="btn" id="s-${j}" data-a="serve:${j}">${FOODS[j]}<small>+ 1</small></button>`).join('')}</div>
+    <p class="sm soft">Protein is a palm, fruit and veg a fist, carbs a cupped hand, fats a thumb of oil or a small handful of nuts. Fiber carbs are whole grains, beans and potatoes that aren’t fried.</p>
     <div class="row">${QUICK.map(([n], i) => `<button class="btn" id="q-${i}" data-a="quick:${i}">${n}</button>`).join('')}</div>`
         : ''
     }
@@ -511,7 +505,7 @@ export function mountDeck(parent, { api, onTab, onReady }) {
         cL = d.rest ? 0 : Math.min(20, CARDIO_CAP - d.mv);
       plus(sL / 5, `Do ${sL} minutes of strength`, 'strength');
       plus(cL / 10, `Move for ${cL} minutes`, 'cardio');
-      plus(plate([...d.eats, { g: [1, 2, 1, 0] }]).pts - pl.pts, 'Eat a full plate at your next meal', 'food');
+      plus(plate([...d.eats, { g: [1, 2, 1, 0, 0] }]).pts - pl.pts, 'Eat a full plate at your next meal', 'food');
       if (d.sl == null) plus(4, 'Log last night’s sleep', 'sleep');
       if (d.sc == null) plus(1, 'Finish under 4 hours of screen time', 'screen');
       plus((Math.min(1, (d.wa + 20) / S.water) - Math.min(1, d.wa / S.water)) * 2, 'Drink 20 ounces of water', 'water');
@@ -657,7 +651,7 @@ export function mountDeck(parent, { api, onTab, onReady }) {
     [
       'food',
       6,
-      'Describe what you ate and AI counts the servings. 0.5 a serving for up to 3 protein, 5 plants and 2 carbs a day. 1 more for keeping treats to one, once you’ve logged 3 servings.'
+      '0.5 for each good serving, up to 12 a day: 4 protein, 5 fruit and veg, 2 fiber-rich carbs and 1 healthy fat. Your first treat is free, and each one after costs 0.5. White rice, white bread and regular pasta don’t add or cost anything.'
     ],
     ['cardio', 9, '1 for every 10 minutes, up to 90 minutes. Hard minutes count double.'],
     [
@@ -864,12 +858,8 @@ export function mountDeck(parent, { api, onTab, onReady }) {
       showTab('entry');
     },
     serve: (j) =>
-      edit(['Protein', 'Plants', 'Carbs', 'Treat'][j] + ' added', (d) =>
-        d.eats.push({
-          n: ['Protein', 'Plants', 'Carbs', 'Treat'][j],
-          g: [0, 1, 2, 3].map((x) => (x == j ? 1 : 0)),
-          t: stamp()
-        })
+      edit(FOODS[j] + ' added', (d) =>
+        d.eats.push({ n: FOODS[j], g: FOODS.map((_, x) => (x == j ? 1 : 0)), t: stamp() })
       ),
     quick: (i) => edit(QUICK[i][0] + ' added', (d) => d.eats.push({ n: QUICK[i][0], g: QUICK[i][1], t: stamp() })),
     hand: () => {
