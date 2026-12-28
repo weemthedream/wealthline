@@ -406,6 +406,7 @@ b {
 .item > span:first-child,
 .item > div {
   flex: 1;
+  overflow-wrap: anywhere;
 }
 .item .icon {
   margin-right: -16px;
@@ -647,7 +648,7 @@ textarea {
   border-radius: 16px;
   padding: 12px 16px;
   background: var(--raise);
-  resize: vertical;
+  resize: none;
 }
 ::placeholder {
   color: var(--soft);

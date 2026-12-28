@@ -9,6 +9,8 @@ Each person who signs up gets their own private set of categories, transactions,
 
 Health is an opt-in section: people log their day, score up to 36 points and can play friends in a league by invite code. League members see team names, scores and records; the team you play that week also sees your points per category, never what you logged. The point rules live in one file, `server/health/scoring.mjs`, used by both the browser and the server.
 
+Food is logged by describing it. `server/health/foodAi.js` asks an AI model for servings through Vercel's AI Gateway, and the food rule turns servings into points. On Vercel it needs no key: it uses the request's own OIDC token and the team's AI Gateway credit. Elsewhere set `AI_GATEWAY_API_KEY`. `FOOD_AI_MODEL` picks another model. Each account gets 30 descriptions a day, and if the AI can't answer people can still add servings by hand.
+
 ## Local development
 
 You need a Postgres database to run this even locally — the app has no other storage backend.
