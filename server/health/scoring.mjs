@@ -74,7 +74,9 @@ export function cleanDay(input) {
         n: String(e.n ?? '').slice(0, 60),
         t: String(e.t ?? '').slice(0, 12),
         g: [0, 1, 2, 3, 4].map((j) => Math.round(num(e.g[j], 9))),
-        ...(Array.isArray(e.f) && { f: FACTS.map((_, j) => Math.round(num(e.f[j], 9999))) })
+        ...(Array.isArray(e.f) && {
+          f: FACTS.slice(0, clamp(e.f.length, 8, FACTS.length)).map((_, j) => Math.round(num(e.f[j], 9999)))
+        })
       })),
     wa: num(d.wa, 400),
     mv: num(d.mv, CARDIO_CAP),
@@ -101,18 +103,33 @@ export const FACTS = [
   { name: 'Added sugar', unit: 'g' },
   { name: 'Fat', unit: 'g' },
   { name: 'Saturated fat', unit: 'g' },
-  { name: 'Sodium', unit: 'mg' }
+  { name: 'Sodium', unit: 'mg' },
+  { name: 'From whole foods', unit: 'cal' } // calories from whole or barely processed food
 ];
 // Foods without facts (added as a plain serving, or logged before facts
 // existed) use a typical serving of each group in `g`.
 const TYPICAL = [
-  [170, 25, 1, 0, 0, 6, 2, 150], // protein
-  [70, 1, 16, 3, 0, 0, 0, 20], // fruit and veg
-  [120, 4, 22, 5, 0, 2, 0, 60], // fiber carbs
-  [220, 2, 28, 1, 18, 10, 4, 180], // treats
-  [160, 5, 5, 3, 0, 14, 2, 10] // healthy fats
+  [170, 25, 1, 0, 0, 6, 2, 150, 170], // protein
+  [70, 1, 16, 3, 0, 0, 0, 20, 70], // fruit and veg
+  [120, 4, 22, 5, 0, 2, 0, 60, 120], // fiber carbs
+  [220, 2, 28, 1, 18, 10, 4, 180, 0], // treats
+  [160, 5, 5, 3, 0, 14, 2, 10, 160] // healthy fats
 ];
-export const factsOf = (x) => x.f || FACTS.map((_, i) => TYPICAL.reduce((t, row, j) => t + row[i] * (x.g[j] || 0), 0));
+export const factsOf = (x) => {
+  if (!x.f) return FACTS.map((_, i) => TYPICAL.reduce((t, row, j) => t + row[i] * (x.g[j] || 0), 0));
+  // Logged before whole foods were tracked: count anything that isn't a treat.
+  return x.f.length < FACTS.length ? [...x.f, x.g[3] ? 0 : x.f[0]] : x.f;
+};
+
+// What a food earns toward protein and fiber. Everything counts, except that a
+// treat never earns fiber, and earns half its protein at most, and only when it's
+// a real source of it: none at 10% of its calories, half from 20%. So half a
+// fast food burger's protein counts, and the few grams in fries don't.
+export function earned(x) {
+  const f = factsOf(x);
+  if (!x.g[3] || !x.f) return { protein: f[1], fiber: x.g[3] && !x.g[1] && !x.g[2] ? 0 : f[3] };
+  return { protein: f[1] * clamp(((f[1] * 4) / (f[0] || 1) - 0.1) / 0.2, 0, 0.5), fiber: 0 };
+}
 
 // Food is worth 6 points, laid out like the USDA's Healthy Eating Index: things
 // to get enough of, and things to stay under.
@@ -123,15 +140,16 @@ export const factsOf = (x) => x.f || FACTS.map((_, i) => TYPICAL.reduce((t, row,
 // "Under" points unlock as "enough" points come in, so an empty day scores
 // nothing and skipping meals never pays.
 export const FOOD_PARTS = [
-  { id: 'protein', name: 'Protein', unit: 'g', max: 1.5, goal: 100 },
-  { id: 'fiber', name: 'Fiber', unit: 'g', max: 1.5, goal: 28 },
-  { id: 'veg', name: 'Fruit and veg', unit: '', max: 1.5, goal: 5 },
+  { id: 'protein', name: 'Protein', unit: 'g', max: 1.25, goal: 100 },
+  { id: 'fiber', name: 'Fiber', unit: 'g', max: 1, goal: 28 },
+  { id: 'veg', name: 'Fruit and veg', unit: '', max: 1.25, goal: 5 },
+  { id: 'whole', name: 'Whole foods', unit: 'cal', max: 1, goal: 1200 }, // 60% of a 2,000 calorie day
   { id: 'sugar', name: 'Added sugar', unit: 'g', max: 0.75, limit: 50 },
   { id: 'satfat', name: 'Saturated fat', unit: 'g', max: 0.5, limit: 20 },
   { id: 'sodium', name: 'Sodium', unit: 'mg', max: 0.25, limit: 2300 } // least, because it's the hardest to estimate
 ];
 const ENOUGH = FOOD_PARTS.filter((p) => p.goal).reduce((t, p) => t + p.max, 0);
-// For what a label misses, like alcohol and heavily processed food.
+// For what the rest misses, like alcohol and heavily processed food.
 export const TREAT_COST = 0.25;
 
 export function plate(eats) {
@@ -139,9 +157,10 @@ export function plate(eats) {
   const count = (j) => eats.reduce((t, x) => t + (x.g[j] || 0), 0);
   const treats = count(3);
   const amounts = {
-    protein: totals[1],
-    fiber: totals[3],
+    protein: eats.reduce((t, x) => t + earned(x).protein, 0),
+    fiber: eats.reduce((t, x) => t + earned(x).fiber, 0),
     veg: count(1),
+    whole: totals[8],
     sugar: totals[4],
     satfat: totals[6],
     sodium: totals[7]

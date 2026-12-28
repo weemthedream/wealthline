@@ -187,16 +187,16 @@ export function mountDeck(parent, { api, onTab, onReady }) {
   // ---------- Entry ----------
   // Name, servings, typical nutrition facts
   const QUICK = [
-      ['Eggs and toast', [1, 0, 0, 0, 0], [370, 23, 30, 2, 3, 17, 5, 520]],
-      ['Protein shake', [1, 0, 0, 0, 0], [150, 25, 6, 1, 1, 3, 1, 200]],
-      ['Greek yogurt', [1, 0, 0, 0, 0], [130, 17, 8, 0, 0, 4, 2, 60]],
-      ['Fruit', [0, 1, 0, 0, 0], [95, 1, 25, 4, 0, 0, 0, 1]],
-      ['Salad', [0, 2, 0, 0, 0], [120, 3, 12, 4, 1, 7, 1, 200]],
-      ['Oatmeal', [0, 0, 1, 0, 0], [160, 6, 28, 4, 0, 3, 1, 10]],
-      ['Chicken rice bowl', [1, 1, 0, 0, 0], [520, 36, 62, 4, 2, 13, 3, 850]],
-      ['Nuts', [0, 0, 0, 0, 1], [170, 6, 6, 3, 0, 15, 2, 1]],
-      ['Soda or sweets', [0, 0, 0, 1, 0], [180, 1, 40, 0, 36, 2, 1, 50]],
-      ['Fast food', [1, 0, 0, 1, 0], [550, 26, 45, 3, 7, 28, 10, 1050]]
+      ['Eggs and toast', [1, 0, 0, 0, 0], [370, 23, 30, 2, 3, 17, 5, 520, 250]],
+      ['Protein shake', [1, 0, 0, 0, 0], [150, 25, 6, 1, 1, 3, 1, 200, 0]],
+      ['Greek yogurt', [1, 0, 0, 0, 0], [130, 17, 8, 0, 0, 4, 2, 60, 130]],
+      ['Fruit', [0, 1, 0, 0, 0], [95, 1, 25, 4, 0, 0, 0, 1, 95]],
+      ['Salad', [0, 2, 0, 0, 0], [120, 3, 12, 4, 1, 7, 1, 200, 100]],
+      ['Oatmeal', [0, 0, 1, 0, 0], [160, 6, 28, 4, 0, 3, 1, 10, 160]],
+      ['Chicken rice bowl', [1, 1, 0, 0, 0], [520, 36, 62, 4, 2, 13, 3, 850, 450]],
+      ['Nuts', [0, 0, 0, 0, 1], [170, 6, 6, 3, 0, 15, 2, 1, 170]],
+      ['Soda or sweets', [0, 0, 0, 1, 0], [180, 1, 40, 0, 36, 2, 1, 50, 0]],
+      ['Fast food', [1, 0, 0, 1, 0], [550, 26, 45, 3, 7, 28, 10, 1050, 0]]
     ],
     FOODS = ['Protein', 'Fruit and veg', 'Fiber carbs', 'Treats', 'Healthy fats'],
     SHOWN = [0, 1, 2, 4, 3]; // treats last
@@ -225,7 +225,8 @@ export function mountDeck(parent, { api, onTab, onReady }) {
   const HELP = {
     protein: 'Protein is your biggest gap. Chicken, fish, eggs, Greek yogurt or a shake would help most.',
     fiber: 'Fiber is your biggest gap. Beans, oats, berries or whole grains would help most.',
-    veg: 'Fruit and veg is your biggest gap. A big salad or two pieces of fruit would help most.'
+    veg: 'Fruit and veg is your biggest gap. A big salad or two pieces of fruit would help most.',
+    whole: 'Whole foods are your biggest gap. Eggs, fish, potatoes, beans, oats, nuts or fruit would help most.'
   };
   // Where the points came from: the day, or the average logged day this week.
   function foodPoints(d) {
@@ -273,7 +274,7 @@ export function mountDeck(parent, { api, onTab, onReady }) {
           )}
     <div class="head"><span>Treats</span><span><span class="sm soft">${Math.round(treats * 10) / 10}, first is free</span> <strong>${cost ? '−' : ''}${cost.toFixed(2)}</strong></span></div>
     ${any ? `<p class="soft">${gap.max - gap.pts < 0.1 ? 'You’re getting enough of everything. Nice work.' : HELP[gap.id]}</p>` : ''}
-    <p class="sm soft">“Stay under” points unlock as you get enough of the good stuff, so skipping meals never pays.</p>`
+    <p class="sm soft">“Stay under” points unlock as you get enough of the good stuff, so skipping meals never pays. Treats don’t count toward fiber, and only half their protein counts, if they have much.</p>`
         : empty('Nothing to average yet this week.')
     }`;
   }
@@ -718,7 +719,7 @@ export function mountDeck(parent, { api, onTab, onReady }) {
     [
       'food',
       6,
-      'Scored from the nutrition facts. Up to 1.5 each for 100 g of protein, 28 g of fiber and 5 fruit and veg. Up to 0.75 for staying under 50 g of added sugar, 0.5 for 20 g of saturated fat and 0.25 for 2,300 mg of sodium. Those three unlock as you get enough of the first three, fade out by twice the limit, and the limits grow if you eat over 2,000 calories. One treat is free, then 0.25 each.'
+      'Scored from the nutrition facts. Up to 1.25 each for 100 g of protein and 5 fruit and veg, and 1 each for 28 g of fiber and 1,200 calories of whole foods. Up to 0.75 for staying under 50 g of added sugar, 0.5 for 20 g of saturated fat and 0.25 for 2,300 mg of sodium. Those three unlock as you get enough of the first four, fade out by twice the limit, and the limits grow if you eat over 2,000 calories. Treats like fries, soda and alcohol earn nothing, except half their protein when they’re a real source of it. One treat is free, then 0.25 each.'
     ],
     ['cardio', 9, '1 for every 10 minutes, up to 90 minutes. Hard minutes count double.'],
     [
