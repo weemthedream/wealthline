@@ -18,6 +18,7 @@ const networthRouter = require('./routes/networth');
 const excelRouter = require('./routes/excel');
 const reportsRouter = require('./routes/reports');
 const healthLogRouter = require('./routes/healthLog');
+const { router: healthSyncRouter } = require('./routes/healthSync');
 const leaguesRouter = require('./routes/leagues');
 
 const app = express();
@@ -93,6 +94,7 @@ app.use('/api/networth', networthRouter);
 app.use('/api/export', excelRouter);
 app.use('/api/reports', reportsRouter);
 app.use('/api/health-log', healthLogRouter);
+app.use('/api/health-sync', healthSyncRouter);
 app.use('/api/leagues', leaguesRouter);
 
 // In production (self-hosted / Docker), serve the built frontend from the same
