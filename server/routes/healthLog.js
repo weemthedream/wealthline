@@ -3,6 +3,7 @@ const { sql } = require('../database');
 const { requireAuth } = require('../auth');
 const { loadScoring, leaveLeague } = require('../health/leagues');
 const { readFood } = require('../health/foodAi');
+const { syncStatus, createSyncKey, removeSyncKey } = require('./healthSync');
 const { bucketKey, countRecent, recordAttempt } = require('../rateLimit');
 
 // The Health section: opt-in, private to the account. /api/health is already
@@ -38,7 +39,8 @@ router.get('/', async (req, res, next) => {
     const profile = await getProfile(req.userId);
     if (!profile) return res.json({ joined: false });
     const days = await getDays(req.userId, s.addDays(s.todayIn(profile.time_zone), -HISTORY_DAYS));
-    res.json({ joined: true, team: profile.team, water: profile.water_target, start: profile.start_date, days });
+    const sync = await syncStatus(req.userId);
+    res.json({ joined: true, team: profile.team, water: profile.water_target, start: profile.start_date, days, sync });
   } catch (err) {
     next(err);
   }
@@ -88,7 +90,10 @@ router.put('/days/:date', async (req, res, next) => {
     if (!s.isEditable(date, { start: profile.start_date, today: s.todayIn(profile.time_zone) })) {
       return res.status(409).json({ error: 'That week is locked' });
     }
-    const data = JSON.stringify(s.cleanDay(req.body));
+    // The phone may have synced since this page loaded, so keep what it sent for
+    // anything the person hasn't changed.
+    const [row] = await sql`SELECT data FROM health_days WHERE user_id = ${req.userId} AND date = ${date}`;
+    const data = JSON.stringify(s.applySynced(s.cleanDay(req.body), row?.data?.au));
     await sql`
       INSERT INTO health_days (user_id, date, data) VALUES (${req.userId}, ${date}, ${data}::jsonb)
       ON CONFLICT (user_id, date) DO UPDATE SET data = EXCLUDED.data, updated_at = now()
@@ -167,11 +172,31 @@ router.get('/summary', async (req, res, next) => {
   }
 });
 
+router.post('/sync-key', async (req, res, next) => {
+  try {
+    if (req.user.is_demo) return res.status(403).json({ error: 'Connecting a phone needs a real account.' });
+    if (!(await getProfile(req.userId))) return res.status(404).json({ error: 'Join Health first' });
+    res.status(201).json({ key: await createSyncKey(req.userId) });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.delete('/sync-key', async (req, res, next) => {
+  try {
+    await removeSyncKey(req.userId);
+    res.status(204).end();
+  } catch (err) {
+    next(err);
+  }
+});
+
 // Leave Health and erase everything in it. The budgeting side is untouched.
 router.delete('/', async (req, res, next) => {
   try {
     await leaveLeague(req.userId);
     await sql`DELETE FROM health_league_members WHERE user_id = ${req.userId}`;
+    await removeSyncKey(req.userId);
     await sql`DELETE FROM health_days WHERE user_id = ${req.userId}`;
     await sql`DELETE FROM health_profiles WHERE user_id = ${req.userId}`;
     res.status(204).end();

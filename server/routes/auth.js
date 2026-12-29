@@ -293,6 +293,7 @@ const USER_TABLES = [
   'categories',
   'health_profiles',
   'health_days',
+  'health_sync',
   'health_league_members'
 ];
 

@@ -277,6 +277,10 @@ export function mountDeck(parent, { api, onTab, onReady }) {
         : empty('Nothing to average yet this week.')
     }`;
   }
+  const fromPhone = (d) => {
+    const k = { sleep: 'sl', cardio: 'mv', strength: 'st', stretch: 'fx', water: 'wa' }[cur];
+    return k && d.au?.[k] && d.au[k] === d[k] && !d.rec ? '<p class="sm soft">Filled in from Apple Health.</p>' : '';
+  };
   function panel(d, pr) {
     const p = pr.pts,
       h = (t, r) => `<div class="head"><h2>${t}</h2><span class="soft">${r}</span></div>`,
@@ -494,7 +498,7 @@ export function mountDeck(parent, { api, onTab, onReady }) {
     return `<div class="entry"><div class="left"><div class="card hero"><div class="bank"><div class="day"><button id="b-prev" data-a="move:-1" aria-label="Day before" ${editable(addDays(at, -1)) ? '' : 'disabled'}>${chev('M15 5l-7 7 7 7')}</button><strong>${lab}</strong><button id="b-next" data-a="move:1" aria-label="Day after" ${at < T ? '' : 'disabled'}>${chev('M9 5l7 7-7 7')}</button></div>${d.rec ? '' : `<button class="btn rest" id="g-rest" data-a="rest" aria-pressed="${!!d.rest}" ${left || d.rest ? '' : 'disabled'}>Rest day <span>${left} left</span></button>`}</div>
   <div class="lap">${lap(tot)}<div class="read"><div class="big">${f1(tot)}</div><div class="soft">${bare ? 'Tap a tile to start' : 'of ' + DAY_MAX + (at === T ? ' today' : ' that day')}</div><div class="sm"><strong>${f1(me().week(mondayOf(at)).total)}</strong> <span class="soft">${mondayOf(at) === mondayOf(T) ? 'this week' : 'that week'}</span></div></div></div></div>
   <div class="tiles">${ORDER.map((c) => `<button class="tile" id="l-${c}" data-a="cat:${c}" aria-pressed="${c === cur}"><b>${NAME[c]}</b><span>${short(c, d)}</span><i class="meter"><u style="width:${clamp(pr[c] * 100, 0, 100)}%"></u></i></button>`).join('')}</div></div>
-  <div class="card" id="panel">${panel(d, pr)}${canRec ? `<button class="item tog" id="g-rec" data-a="flip:rec" aria-pressed="${!!d.rec}"><span>Sick or hurt? Take a recovery day</span></button>` : ''}</div></div>`;
+  <div class="card" id="panel">${panel(d, pr)}${fromPhone(d)}${canRec ? `<button class="item tog" id="g-rec" data-a="flip:rec" aria-pressed="${!!d.rec}"><span>Sick or hurt? Take a recovery day</span></button>` : ''}</div></div>`;
   }
 
   // ---------- Matchup ----------
@@ -734,13 +738,91 @@ export function mountDeck(parent, { api, onTab, onReady }) {
     ['social', 0, 'Lose 0.1 for every 10 minutes. Skipped days count as 5 hours until you fill them in.']
   ];
 
+  // ---------- Apple Health ----------
+  // The key can't be read back later, so it's only here right after it's made.
+  let syncKey = null;
+  const lastSync = () =>
+    S.sync?.at
+      ? `<strong>Last sync ${new Date(S.sync.at).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' })}</strong><p class="soft">${esc(S.sync.note).replace(/\n/g, '<br>')}</p>`
+      : `<strong>${S.sync ? 'Waiting for your first sync' : 'Not connected'}</strong>`;
+  const copyRow = (id, label, text) =>
+    `<div class="field"><h3>${label}</h3><div class="item"><span class="long">${esc(text)}</span><button class="btn" id="${id}" data-a="copy:${esc(text)}">Copy</button></div></div>`;
+  const steps = (title, list) =>
+    `<div class="field"><h3>${title}</h3><ol class="soft">${list.map((x) => `<li>${x}</li>`).join('')}</ol></div>`;
+  function connect() {
+    return `<div class="card" id="connect"><h2>Connect Apple Health</h2><p class="soft">An iPhone shortcut can fill in your sleep, cardio, strength and stretching each day. Setup takes about 10 minutes, once. A number you type yourself always wins.</p>
+  <div id="sync-last" role="status">${lastSync()}</div>
+  ${
+    syncKey
+      ? `${copyRow('b-key', 'Your sync key', syncKey)}<p class="soft">Copy it now, because it’s only shown once. Keep it private: anyone with it can add numbers to your log.</p>`
+      : `<button class="btn${S.sync ? '' : ' cta'}" id="b-sync" data-a="syncKey">${S.sync ? 'Make a new sync key' : 'Create my sync key'}</button><p class="soft err" id="e-sync" role="alert" hidden></p>`
+  }
+  ${copyRow('b-url', 'Sync address', location.origin + '/api/health-sync')}
+  ${steps('1. Get ready', [
+    'Garmin watch? In the Garmin Connect app, open the connected apps settings and turn on Apple Health.',
+    'For workouts, install the free app <strong>Actions</strong> by Sindre Sorhus and open it once. It needs iOS 26 or later. Skip this for sleep only.',
+    'Create your sync key above.'
+  ])}
+  ${steps('2. Read your sleep', [
+    'In the Shortcuts app, tap + and name the shortcut Wealthline.',
+    'Add <strong>Find Health Samples</strong>. Set the type to Sleep, then add a filter: Start Date is in the last 4 days.',
+    'Add <strong>Repeat with Each</strong>.',
+    'Inside the repeat, add <strong>Text</strong>. Put in Repeat Item three times with a | between each.',
+    'Tap each Repeat Item to pick what it shows: <strong>Start Date | End Date | Value</strong>.',
+    'For both dates, set Date Format to ISO 8601 and turn on the time.'
+  ])}
+  ${steps('3. Read your workouts', [
+    'Below End Repeat, add <strong>Find Workout</strong> with the same filter: Start Date is in the last 4 days.',
+    'Add another <strong>Repeat with Each</strong> for the workouts, with a <strong>Text</strong> inside.',
+    'This time use <strong>Start Date | Duration | Type</strong>, with the date set to ISO 8601. End Date works too if you don’t see Duration.'
+  ])}
+  ${steps('4. Send it here', [
+    'At the bottom, add <strong>Get Contents of URL</strong> and paste the sync address.',
+    'Open its options. Set Method to POST and Request Body to JSON.',
+    'Add a Text field named <strong>key</strong> and paste your sync key.',
+    'Add a Text field named <strong>sleep</strong> and choose Repeat Results from the sleep repeat.',
+    'Add a Text field named <strong>workouts</strong> and choose Repeat Results from the workout repeat.',
+    'Add <strong>Show Notification</strong> with Contents of URL, then tap play and allow access. The notification says what arrived.'
+  ])}
+  ${steps('5. Run it every day', [
+    'In Shortcuts, open Automation, tap + and choose Time of Day.',
+    'Pick a time you’re usually on your phone, because Health can’t be read while it’s locked.',
+    'Choose Run Immediately, then your Wealthline shortcut. Each sync covers three days, so a missed one catches up.'
+  ])}
+  <p class="soft">Walks, runs, rides and sports count as cardio, once per minute. Yoga and pilates count as stretching. For water, repeat part 2 with the type Water, use Start Date | Value | Unit, and name the field water. Food, reading, screen time and social media are still yours to log.</p>
+  ${S.sync ? `<button class="btn" id="b-unsync" data-a="unsync">Disconnect my phone</button>` : ''}</div>
+  <div class="card"><h2>Paste numbers instead</h2><div class="field"><label for="i-paste">Today’s numbers, one per line</label><textarea id="i-paste" rows="4" placeholder="sleep 7.5&#10;cardio 30&#10;strength 45&#10;stretch 10"></textarea></div><button class="btn" id="b-paste" data-a="paste">Add to today</button><p class="sm soft">Works with sleep, cardio, strength, stretch, water, reading and social.</p></div>`;
+  }
+  // Coming back to the page picks up whatever the phone sent in the meantime.
+  async function refresh() {
+    if (!S.sync || pend.size || busy.size) return;
+    const edits = hist.length;
+    try {
+      const o = await api.getHealth();
+      if (gone || !ready || !o.joined || pend.size || busy.size || hist.length !== edits) return;
+      S.days = o.days;
+      S.sync = o.sync;
+      if (!typing()) render();
+      if ($('#sync-last')) $('#sync-last').innerHTML = lastSync();
+    } catch {
+      // The next visit tries again.
+    }
+  }
+  const redrawConnect = () => {
+    if ($('#connect')) {
+      const t = document.createElement('template');
+      t.innerHTML = connect();
+      $('#connect').replaceWith(t.content.querySelector('#connect'));
+    }
+  };
+
   function settings() {
     $('#dlg').innerHTML =
       `<div class="dh"><h2 id="dlgt">Health settings</h2><button class="icon" id="b-close" data-a="close" aria-label="Close settings">${X}</button></div><div class="db">
   <div class="card"><h2>How points work</h2><p class="soft">A perfect day is 36 points: 18 for habits and 18 for training. Your week is your seven days added up.</p>${RULES.map(([c, m, t]) => `<div><div class="head"><strong>${NAME[c]}</strong><strong>${m ? m + ' a day' : 'Only costs'}</strong></div><p class="soft">${t}</p></div>`).join('')}
   <div><strong>Fair play</strong><p class="soft">Weeks run Monday to Sunday and lock Monday at ${lockLabel()}, so you can fix a missed day until then. On a recovery day, called by noon, all your points use your usual average. Most sleep points breaks a tie.</p></div><div><strong>Rest days</strong><p class="soft">Take up to two a week. Cardio and strength score your usual training day from the last four weeks, and habits still count as normal.</p></div></div>
   <div class="card"><h2>Your setup</h2><div class="field"><label for="i-team">Team name</label><input type="text" id="i-team" maxlength="24" value="${esc(S.team)}" autocomplete="off"></div><div class="field"><h3>Daily water target</h3><div class="grid"><button class="btn" id="w-d" data-a="target:-5" aria-label="5 ounces less">− 5</button><strong id="w-v" class="c" style="align-self:center">${S.water} oz</strong><button class="btn" id="w-u" data-a="target:5" aria-label="5 ounces more">+ 5</button></div></div></div>
-  <div class="card"><h2>Bring in Apple Health</h2><p class="soft">A website can’t read Apple Health directly, but the Shortcuts app can copy your numbers for you to paste here.</p><ol class="soft"><li>In Shortcuts, make a shortcut that finds today’s Health samples you want.</li><li>Put them in a Text action, one per line, like the example below.</li><li>End with Copy to Clipboard, then add the shortcut to Control Center.</li></ol><div class="field"><label for="i-paste">Paste today’s numbers</label><textarea id="i-paste" rows="4" placeholder="sleep 7.5&#10;cardio 30&#10;strength 45&#10;stretch 10"></textarea></div><p class="soft err" id="e-paste" role="alert" hidden>No numbers found. Try “sleep 7.5” on its own line.</p><button class="btn cta" id="b-paste" data-a="paste">Add to today</button><p class="sm soft">Works with sleep, cardio, strength, stretch, water, reading and social.</p></div>
+  ${connect()}
   ${
     L
       ? `<div class="card"><h2>${esc(L.name)}</h2>${
@@ -756,7 +838,7 @@ export function mountDeck(parent, { api, onTab, onReady }) {
         }<button class="btn" id="b-leave" data-a="leaveLeague">Leave this league</button></div>`
       : ''
   }
-  <div class="card"><h2>Your data</h2><p class="soft">What you log is saved to your Wealthline account and only you can see it. Food descriptions are also sent to an AI service to count the servings, without your name or email. If you’re in a league, it sees your team name, scores and record, and the team you play each week sees your points in each category. The export and delete options in Wealthline’s settings include Health.</p><button class="btn" id="b-wipe" data-a="wipe">Leave Health and erase my log</button></div>
+  <div class="card"><h2>Your data</h2><p class="soft">What you log is saved to your Wealthline account and only you can see it. If you connect Apple Health, only the day’s totals are kept, such as hours slept and minutes trained. Food descriptions are also sent to an AI service to count the servings, without your name or email. If you’re in a league, it sees your team name, scores and record, and the team you play each week sees your points in each category. The export and delete options in Wealthline’s settings include Health.</p><button class="btn" id="b-wipe" data-a="wipe">Leave Health and erase my log</button></div>
   <p class="sm soft">This is for general wellness, not medical advice. Point values are our own, based on published health guidance. Nutrition facts are estimates. Fiber goals and limits are FDA daily values for a 2,000 calorie diet, so yours may differ. If tracking food ever stops feeling good, skip it and talk with someone you trust.</p></div>`;
     if (!$('#dlg').open) $('#dlg').showModal();
     $('#dlg').scrollTop = 0;
@@ -1063,6 +1145,40 @@ export function mountDeck(parent, { api, onTab, onReady }) {
         if ('social' in v) d.so = clamp(Math.round(v.social), 0, 960);
       });
     },
+    syncKey: async () => {
+      if (S.sync && !sure('#b-sync', 'Tap again. Your old key will stop working')) return;
+      const b = $('#b-sync');
+      b.disabled = true;
+      try {
+        syncKey = (await api.newHealthSyncKey()).key;
+        S.sync ??= { at: null, note: null };
+        redrawConnect();
+        $('#b-key').focus();
+      } catch (e) {
+        b.disabled = false;
+        $('#e-sync').textContent = e.status
+          ? e.message
+          : 'Can’t reach Wealthline. Check your connection and try again.';
+        $('#e-sync').hidden = false;
+      }
+    },
+    unsync: async () => {
+      if (!sure('#b-unsync', 'Tap again to disconnect')) return;
+      try {
+        await api.removeHealthSyncKey();
+        S.sync = syncKey = null;
+        redrawConnect();
+      } catch {
+        $('#b-unsync').textContent = 'That didn’t work. Try again';
+      }
+    },
+    copy: (text) => {
+      const b = [...root.querySelectorAll('[data-a]')].find((x) => x.dataset.a === 'copy:' + text);
+      (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).then(
+        () => (b.textContent = 'Copied'),
+        () => (b.textContent = 'Hold the text to copy')
+      );
+    },
     retry: loadLeague,
     joinLeague: () => leagueAction('#b-join', '#e-code', () => api.joinLeague($('#i-code').value)),
     createLeague: () => leagueAction('#b-create', '#e-league', () => api.createLeague($('#i-league').value)),
@@ -1108,7 +1224,7 @@ export function mountDeck(parent, { api, onTab, onReady }) {
       }
       $('#dlg').close();
       S = { team: 'My team', water: 90, start: today(), days: {} };
-      L = null;
+      L = syncKey = null;
       hist = [];
       welcome();
     },
@@ -1137,7 +1253,7 @@ export function mountDeck(parent, { api, onTab, onReady }) {
       `<div class="hello"><div class="lap">${lap(DAY_MAX)}<div class="read"><div class="big">36.0</div><div class="soft">A perfect day</div></div></div><div class="stack"><h2>Your health is wealth too</h2><p class="soft">Log your day in a few taps, score up to 36 points, and play your friends each week. Only you can see what you log.</p><div class="field"><label for="h-team">Name your team</label><input type="text" id="h-team" maxlength="24" autocomplete="off" placeholder="My team"></div><p class="soft err" id="e-start" role="alert" hidden></p><button class="btn cta" id="b-start" data-a="start">Join Health</button></div></div>`;
   }
   function open(o) {
-    S = { team: o.team, water: o.water, start: o.start > today() ? today() : o.start, days: o.days };
+    S = { team: o.team, water: o.water, start: o.start > today() ? today() : o.start, days: o.days, sync: o.sync };
     ready = true;
     at = today();
     onReady(true);
@@ -1183,12 +1299,14 @@ export function mountDeck(parent, { api, onTab, onReady }) {
     A[a]();
   });
   let seen = today();
-  const wake = () => {
+  const wake = (e) => {
     if (document.hidden) {
       if (pend.size) flush();
       return;
     }
-    if (!ready || typing()) return;
+    if (!ready) return;
+    if (e?.type === 'visibilitychange') refresh();
+    if (typing()) return;
     if (seen !== today()) {
       if (at === seen) at = today();
       seen = today();
