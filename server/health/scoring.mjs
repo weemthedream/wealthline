@@ -63,6 +63,26 @@ export const blankDay = () => ({
 
 const num = (v, max) => clamp(Number(v) || 0, 0, max);
 
+// What a phone can fill in, and the most each can be. `au` on a day holds the
+// numbers the phone last sent.
+const SYNC_MAX = { sl: 14, mv: CARDIO_CAP, st: STRENGTH_CAP, fx: 60, wa: 400 };
+const SYNCED = Object.keys(SYNC_MAX);
+
+// Puts a phone's numbers into a day. A number the person typed always wins: only
+// blanks, and numbers still as the phone last left them, are filled in.
+export function applySynced(day, sent) {
+  if (!sent) return day;
+  const out = { ...day, au: { ...day.au } };
+  for (const k of SYNCED) {
+    if (!Number.isFinite(sent[k])) continue;
+    const value = num(sent[k], SYNC_MAX[k]);
+    if (day.au?.[k] == null ? !day[k] : day[k] === day.au[k]) out[k] = value;
+    out.au[k] = value;
+  }
+  if (!Object.keys(out.au).length) delete out.au;
+  return out;
+}
+
 // Only known fields, in range. Used on everything the server is sent.
 export function cleanDay(input) {
   const d = input && typeof input === 'object' ? input : {};
@@ -89,6 +109,8 @@ export function cleanDay(input) {
     sc: d.sc == null ? null : !!d.sc,
     so: d.so == null ? null : num(d.so, 960)
   };
+  const synced = SYNCED.filter((k) => Number.isFinite(d.au?.[k]));
+  if (synced.length) day.au = Object.fromEntries(synced.map((k) => [k, num(d.au[k], SYNC_MAX[k])]));
   if (d.rest) day.rest = true;
   if (d.rec) day.rec = true;
   return day;

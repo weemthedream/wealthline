@@ -98,6 +98,8 @@ export const api = {
     request(`/health-log/days/${date}`, { method: 'PUT', body: JSON.stringify(day), keepalive: true }),
   scoreFood: (text) => request('/health-log/food', { method: 'POST', body: JSON.stringify({ text }) }),
   getHealthSummary: () => request('/health-log/summary'),
+  newHealthSyncKey: () => request('/health-log/sync-key', { method: 'POST' }),
+  removeHealthSyncKey: () => request('/health-log/sync-key', { method: 'DELETE' }),
   leaveHealth: () => request('/health-log', { method: 'DELETE' }),
 
   getLeague: () => request('/leagues'),

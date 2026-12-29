@@ -701,6 +701,12 @@ textarea {
   color: var(--soft);
   opacity: 1;
 }
+.long {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  user-select: all;
+  -webkit-user-select: all;
+}
 ol {
   margin: 0;
   padding-left: 24px;

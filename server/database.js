@@ -171,6 +171,15 @@ async function createSchema() {
       PRIMARY KEY (user_id, date)
     )
   `;
+  // The iPhone shortcut's private key, stored as a hash, and how its last sync went.
+  await sql`
+    CREATE TABLE IF NOT EXISTS health_sync (
+      user_id TEXT PRIMARY KEY,
+      key_hash TEXT UNIQUE NOT NULL,
+      last_at TIMESTAMPTZ,
+      last_note TEXT
+    )
+  `;
   await sql`
     CREATE TABLE IF NOT EXISTS health_leagues (
       id TEXT PRIMARY KEY,
