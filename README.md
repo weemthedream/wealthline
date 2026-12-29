@@ -11,7 +11,7 @@ Health is an opt-in section: people log their day, score up to 36 points and can
 
 Apple Health comes in through an iPhone shortcut people build from the steps in Health settings. It posts sleep, workouts and water to `/api/health-sync` with a private key; `server/health/phoneSync.js` turns the lines into daily totals, and `applySynced` in `scoring.mjs` keeps anything typed by hand.
 
-Food is logged by describing it. `server/health/foodAi.js` asks an AI model for nutrition facts through Vercel's AI Gateway, and the food rule turns them into points, laid out like the USDA's Healthy Eating Index. On Vercel it needs no key: it uses the request's own OIDC token and the team's AI Gateway credit. Elsewhere set `AI_GATEWAY_API_KEY`. `FOOD_AI_MODEL` picks another model. Each account gets 30 descriptions a day, and if the AI can't answer people can still add servings by hand.
+Food is logged by describing it. `server/health/foodAi.js` asks an AI model which foods and how many grams, through Vercel's AI Gateway. The nutrition facts are then looked up in `server/health/foods.json` (per 100 g, from USDA SR28 and chain menus) and added up in code, and the food rule turns them into points, laid out like the USDA's Healthy Eating Index. To add a food, add a row; the prompt picks it up. On Vercel it needs no key: it uses the request's own OIDC token and the team's AI Gateway credit. Elsewhere set `AI_GATEWAY_API_KEY`. `FOOD_AI_MODEL` picks another model. Each account gets 30 descriptions a day, and if the AI can't answer people can still add servings by hand.
 
 ## Local development
 
